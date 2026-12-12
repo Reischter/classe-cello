@@ -6,19 +6,25 @@
 <title>Classe Cello — Método Dotzauer, Vol. 1 e 2</title>
 <meta name="theme-color" content="#04101f">
 <script>
-/* 1.1.1.8: tema padrao Azul Profundo desde a abertura (sem flash).
-   Escolha explicita salva e respeitada; automatico herdado/invalido
-   (nunca escolheu) abre em Azul Profundo. */
+/* 1.1.1.9: tema padrao segue o SISTEMA desde a abertura (sem flash):
+   sistema escuro -> Azul Profundo; sistema claro -> Azul Ceu
+   (branco com azul gradiente). Escolha explicita fixa e respeitada;
+   "Automatico" escolhido tambem segue o sistema (Azul Profundo/Ceu). */
 (function(){try{
-  var t="grad-azul",raw=localStorage.getItem("celloemfases.v1");
+  var sysDark=!(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches),
+    t=sysDark?"grad-azul":"grad-ceu",raw=localStorage.getItem("celloemfases.v1");
   if(raw){var st=JSON.parse(raw)||{},v=st.theme,
     valid=["auto","light","dark","amoled"].indexOf(v)>=0||/^grad-[a-z]+$/.test(v||""),
     explicit=valid&&(st.themeChosen===true||(st.themeChosen===undefined&&v!=="auto"));
-    if(explicit)t=v==="auto"
-      ?(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):v;}
+    if(explicit&&v!=="auto")t=v;}
   document.documentElement.setAttribute("data-theme",t);
-  document.documentElement.style.background=
-    t==="light"?"#ffffff":t==="amoled"?"#000000":t==="dark"?"#0f0f11":"#04101f";
+  var bg=t==="light"?"#ffffff":t==="amoled"?"#000000":t==="dark"?"#0f0f11"
+    :t==="grad-ceu"?"#e8f3fc":"#04101f";
+  document.documentElement.style.background=bg;
+  document.documentElement.style.colorScheme=
+    (t==="light"||t==="grad-ceu")?"light":"dark";
+  var meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",bg);
 }catch(e){}})();
 </script>
 <style>
@@ -818,8 +824,9 @@ html[data-theme="light"] .seg button.sel{background:var(--accent)!important;
 body.has-ads{padding-bottom:56px}
 body.has-ads #premium-fab{bottom:184px}
 
-/* ===== abertura Azul Profundo, somente letras brancas ===== */
-/* 1.1.1.8: splash no gradiente Azul Profundo (tema padrao), letras brancas */
+/* ===== abertura: Azul Profundo (escuro) / Azul Ceu (claro) ===== */
+/* 1.1.1.9: splash acompanha o sistema: escuro = Azul Profundo com
+   letras brancas; claro = branco/azul gradiente com letras azul-escuras */
 #splash{position:fixed;inset:0;z-index:999;overflow:hidden;cursor:pointer;color:#ffffff;
   background:radial-gradient(760px 480px at 50% 38%,rgba(62,166,216,.30),transparent 65%),
              linear-gradient(160deg,#0b2f5c 0%,#04101f 58%,#000000 100%);
@@ -843,6 +850,17 @@ body.has-ads #premium-fab{bottom:184px}
 #splash.splash-still *{animation:none!important}
 #splash.splash-still .splash-name span,#splash.splash-still .splash-tag{
   opacity:1;transform:none;filter:none}
+html[data-theme="grad-ceu"] #splash,html[data-theme="light"] #splash{
+  color:#0b3a63;
+  background:radial-gradient(760px 480px at 50% 38%,rgba(62,166,216,.28),transparent 65%),
+             linear-gradient(160deg,#ffffff 0%,#e8f3fc 58%,#cfe7f8 100%)}
+html[data-theme="grad-ceu"] #splash .splash-name,
+html[data-theme="light"] #splash .splash-name{color:#0b3a63;
+  text-shadow:0 3px 24px rgba(62,166,216,.35)}
+html[data-theme="grad-ceu"] #splash .splash-name span,
+html[data-theme="light"] #splash .splash-name span{color:#0b3a63}
+html[data-theme="grad-ceu"] #splash .splash-tag,
+html[data-theme="light"] #splash .splash-tag{color:rgba(11,58,99,.85)}
 
 /* ===== v4.6: card "hora da prática" ===== */
 .practice-cello{width:104px;height:208px;margin:0 auto;position:relative;
@@ -1182,6 +1200,7 @@ html[data-theme="light"]{background:#ffffff}
 html[data-theme="dark"]{background:#0f0f11}
 html[data-theme="amoled"]{background:#000000}
 html[data-theme="grad-azul"]{--grad-top:#0b2f5c;--grad-mid:#04101f;--muted:#b9c9dc}
+html[data-theme="grad-ceu"]{--grad-top:#ffffff;--grad-mid:#e8f3fc;--muted:#3d5f7d;background:#e8f3fc}
 html[data-theme="grad-marsala"]{--grad-top:#5c1a2b;--grad-mid:#1d060e;--muted:#dec3c9}
 html[data-theme="grad-violeta"]{--grad-top:#34185e;--grad-mid:#120722;--muted:#cdc2e6}
 html[data-theme="grad-floresta"]{--grad-top:#0f3d27;--grad-mid:#04150d;--muted:#bcd8c6}
@@ -1243,6 +1262,90 @@ html[data-theme^="grad-"] .listen-sheet-scroll .sheet-box{background:#ffffff}
 .grad-swatch.sel{border-color:var(--accent);
   box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--accent)}
 body.reduce-motion .grad-swatch{transition:none}
+/* 1.1.1.9: Azul Ceu — branco com azul gradiente, MANTENDO os mesmos
+   efeitos de transparencia/blur dos gradientes escuros. */
+html[data-theme="grad-ceu"]{
+  --bg:#e8f3fc;--bg2:rgba(255,255,255,.45);
+  --card:rgba(255,255,255,.55);--card2:rgba(255,255,255,.72);
+  --line:rgba(43,127,168,.28);--text:#10283d;--muted:#3d5f7d;
+  --shadow:0 6px 0 rgba(43,127,168,.14)}
+html[data-theme="grad-ceu"] body{
+  background:radial-gradient(900px 520px at 50% -10%,
+      rgba(255,255,255,.95) 0%,transparent 62%),
+    linear-gradient(180deg,#ffffff 0%,#e8f3fc 52%,#cfe7f8 100%) fixed}
+html[data-theme="grad-ceu"] header.top,
+html[data-theme="grad-ceu"] nav.tabs{
+  background:rgba(255,255,255,.55);backdrop-filter:blur(10px)}
+html[data-theme="grad-ceu"] nav.tabs button.active{
+  background:rgba(255,255,255,.75);color:var(--accent-d)}
+html[data-theme="grad-ceu"] .card p,html[data-theme="grad-ceu"] .card li,
+html[data-theme="grad-ceu"] details.menu,html[data-theme="grad-ceu"] details.theory,
+html[data-theme="grad-ceu"] .goal{color:#1d3a52}
+html[data-theme="grad-ceu"] .small-note{color:#3d5f7d}
+html[data-theme="grad-ceu"] .modal{
+  background:linear-gradient(180deg,#ffffff 0%,#e8f3fc 60%,#d9ecfa 100%);
+  border:1px solid var(--line)}
+html[data-theme="grad-ceu"] .modal-bg{background:rgba(16,40,61,.45)}
+html[data-theme="grad-ceu"] .check,html[data-theme="grad-ceu"] .quiz-opt,
+html[data-theme="grad-ceu"] .field input,html[data-theme="grad-ceu"] .chip,
+html[data-theme="grad-ceu"] .gate-row,html[data-theme="grad-ceu"] .rec-item,
+html[data-theme="grad-ceu"] .pix-key,html[data-theme="grad-ceu"] select,
+html[data-theme="grad-ceu"] input[type=text],html[data-theme="grad-ceu"] input[type=time],
+html[data-theme="grad-ceu"] input[type=search],html[data-theme="grad-ceu"] .seg button,
+html[data-theme="grad-ceu"] .lib-seg button,html[data-theme="grad-ceu"] .hymn-btn,
+html[data-theme="grad-ceu"] .stat{background:rgba(255,255,255,.62);color:#10283d}
+html[data-theme="grad-ceu"] .chip{color:var(--accent-d)}
+html[data-theme="grad-ceu"] .check.done{color:#166534}
+html[data-theme="grad-ceu"] .quiz-opt.right{border-color:#16a34a!important;
+  background:#dcfce7!important;color:#166534!important}
+html[data-theme="grad-ceu"] .quiz-opt.wrong{border-color:#dc2626!important;
+  background:#fee2e2!important;color:#991b1b!important}
+html[data-theme="grad-ceu"] .feedback.ok{background:#dcfce7;color:#166534}
+html[data-theme="grad-ceu"] .feedback.no{background:#fee2e2;color:#991b1b}
+html[data-theme="grad-ceu"] .anim-box{
+  background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(207,231,248,.55))}
+html[data-theme="grad-ceu"] .unit-head{
+  background:rgba(255,255,255,.55)!important;border:1px solid var(--line);
+  color:#10283d}
+html[data-theme="grad-ceu"] .unit-head h2{color:#0b3a63}
+html[data-theme="grad-ceu"] .unit-head p{color:#3d5f7d}
+html[data-theme="grad-ceu"] .stand{
+  background:linear-gradient(180deg,#ffffff 0%,#e8f3fc 52%,#cfe7f8 100%)}
+html[data-theme="grad-ceu"] .sheet-box{background:#ffffff;
+  border:1px solid rgba(43,127,168,.30)}
+html[data-theme="grad-ceu"] .node.locked{background:#bcd6ea;
+  box-shadow:0 7px 0 #93b8d4;color:#3d5f7d}
+html[data-theme="grad-ceu"] .node-label,html[data-theme="grad-ceu"] .continue-card h2,
+html[data-theme="grad-ceu"] .done-screen h2,
+html[data-theme="grad-ceu"] .streak-day-label{color:#10283d}
+html[data-theme="grad-ceu"] .node-sub,html[data-theme="grad-ceu"] .stat span,
+html[data-theme="grad-ceu"] .lib-item span,html[data-theme="grad-ceu"] .xp-total,
+html[data-theme="grad-ceu"] .section-name{color:#3d5f7d}
+html[data-theme="grad-ceu"] .progressbar{background:rgba(255,255,255,.7)}
+html[data-theme="grad-ceu"] .btn.secondary{color:#0b3a63}
+html[data-theme="grad-ceu"] .seg button.sel{background:var(--accent)!important;
+  color:#ffffff!important;border-color:var(--accent)}
+html[data-theme="grad-ceu"] .string-btn.playing{
+  background:color-mix(in srgb,var(--accent) 14%,#ffffff);color:#10283d}
+html[data-theme="grad-ceu"] .string-btn.in-tune{background:#dcfce7}
+html[data-theme="grad-ceu"] .tuner-status{color:#10283d}
+html[data-theme="grad-ceu"] .tuner-status.in{color:#2f7a02}
+html[data-theme="grad-ceu"] .tuner-status.out{color:#c81e12}
+html[data-theme="grad-ceu"] .tuner-hero{
+  --tuner-bg:radial-gradient(560px 380px at 50% 0%,rgba(62,166,216,.16),transparent 65%),
+             linear-gradient(175deg,#ffffff 0%,#e8f3fc 58%,#d7e9f5 100%);
+  --tuner-ink:#10283d;--tuner-muted:#3d5f7d;--tuner-track:#bcd6ea;
+  --tuner-tick:#7fa3bd;--tuner-pill:rgba(255,255,255,.75);
+  --tuner-pill-line:#bcd6ea;--tuner-green:#129a4c;--tuner-warn:#a86a08;
+  --tuner-bad:#d92d20;--tuner-hub-hole:#e8f3fc}
+html[data-theme="grad-ceu"] .practice-text{color:#1d3a52}
+html[data-theme="grad-ceu"] .practice-text b{color:var(--accent-d)}
+html[data-theme="grad-ceu"] .practice-title{
+  background:linear-gradient(120deg,var(--accent-d),var(--accent) 60%,#7cc3e8);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme="grad-ceu"] kbd{background:rgba(255,255,255,.75);color:#10283d}
+html[data-theme="grad-ceu"] .grad-swatch .grad-dot{
+  border-color:rgba(43,127,168,.55)}
 
 </style>
 
@@ -1297,13 +1400,18 @@ body.reduce-motion .grad-swatch{transition:none}
      (S._modifiedAt local vs updated_at da nuvem), preenchendo vazios
    - nuvem vazia/ausente nunca apaga o local; local vazio adota a nuvem */
 /*sync-pure-start*/
-/* 1.1.1.8: tema padrao = Azul Profundo. Regra: escolha EXPLICITA
-   (S.themeChosen, gravado ao tocar num tema) sempre vence, inclusive
-   "Automatico" escolhido. Estados antigos sem a flag: tema diferente
-   de "auto" so existia por escolha do usuario (o padrao herdado era
-   auto), logo conta como explicito; "auto"/invalido/ausente sem flag
-   = nunca escolheu -> abre em Azul Profundo (themeChosen=false). */
-const DEFAULT_THEME="grad-azul";
+/* 1.1.1.9: tema padrao = "auto" (segue o SISTEMA do celular):
+   sistema escuro -> Azul Profundo (grad-azul); sistema claro ->
+   Azul Ceu (grad-ceu, branco com azul gradiente). A preferencia
+   sincroniza como "auto"; a resolucao claro/escuro e de cada aparelho.
+   Escolha EXPLICITA fixa (S.themeChosen) sempre vence e nao e afetada
+   pelo sistema. Estados antigos sem a flag: tema diferente de "auto"
+   so existia por escolha do usuario, logo conta como explicito;
+   "auto"/invalido/ausente sem flag = nunca escolheu -> segue o sistema. */
+const DEFAULT_THEME="auto";
+function resolvedThemeFor(theme,system){
+  return theme==="auto"?(system==="dark"?"grad-azul":"grad-ceu"):theme;
+}
 function themePrefInfo(st){
   const t=st&&st.theme;
   const valid=["auto","light","dark","amoled"].indexOf(t)>=0
@@ -1457,7 +1565,8 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   ["name","username","photo","google"].forEach(function(k){
     if(!out.profile[k])out.profile[k]=(older.profile||{})[k]||"";});
   /* tema: escolha explicita vence padrao herdado; duas explicitas,
-     vale a mais recente; nenhuma explicita -> Azul Profundo */
+     vale a mais recente; nenhuma explicita -> auto (segue o sistema
+     de cada aparelho: Azul Profundo no escuro, Azul Ceu no claro) */
   const lt=themePrefInfo(local), ct=themePrefInfo(cloud);
   const tw=(lt.explicit&&ct.explicit)?(newer===cloud?ct:lt)
     :lt.explicit?lt:ct.explicit?ct:{theme:DEFAULT_THEME,explicit:false};
@@ -1978,7 +2087,7 @@ L(8,"🎓","Prova final: seu recital","Formatura da trilha",
 /* ===================== ESTADO ===================== */
 const $=s=>document.querySelector(s);
 const KEY="celloemfases.v1";
-let S={done:{},xp:0,unlockAll:false,a4:440,theme:"grad-azul",themeChosen:false,onboarded:false,
+let S={done:{},xp:0,unlockAll:false,a4:440,theme:"auto",themeChosen:false,onboarded:false,
   profile:{name:"",username:"",photo:"",google:""},
   reminder:{enabled:false,time:"19:00"},
   streak:{count:0,last:"",days:[],freezes:1,freezeMonth:""},friends:[],
@@ -1993,7 +2102,7 @@ try{const raw=localStorage.getItem(KEY);
     if(!old.mig48){if(!old.accent||old.accent==="coral")S.accent="azul";S.mig48=true;}
     if(!old.mig49){if(S.accent==="coral")S.accent="azul";S.mig49=true;}
     if(!old.mig410){S.mig410=true;}
-    /* 1.1.1.8: sem escolha explicita -> Azul Profundo (info do estado
+    /* 1.1.1.9: sem escolha explicita -> auto/segue o sistema (info do estado
        salvo, pois o padrao de S ja traz themeChosen=false) */
     const _ti=themePrefInfo(old); S.theme=_ti.theme; S.themeChosen=_ti.explicit;
     S.fontScale=old.fontScale||1; S.reduceMotion=!!old.reduceMotion;
@@ -2463,7 +2572,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2690,7 +2799,7 @@ function renderProgress(){
 
    ${trophiesHTML()}${pixHTML()}<div class="card"><h3>🎨 Tema do app</h3>
      <div class="seg seg-theme">
-       <button class="${S.theme==="auto"?"sel":""}" onclick="setTheme('auto')">📱 Automático</button>
+       <button class="${S.theme==="auto"?"sel":""}" onclick="setTheme('auto')">📱 Automático (segue o sistema)</button>
        <button class="${S.theme==="light"?"sel":""}" onclick="setTheme('light')">☀️ Claro</button>
        <button class="${S.theme==="dark"?"sel":""}" onclick="setTheme('dark')">🌙 Escuro</button>
        <button class="${S.theme==="amoled"?"sel":""}" onclick="setTheme('amoled')">⚫ AMOLED</button>
@@ -2761,7 +2870,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2821,7 +2930,7 @@ function importBackup(){
 function resetAll(){
   if(!confirm("Apagar progresso, XP e ofensiva? Seu perfil e foto serão mantidos."))return;
   const keep={profile:S.profile,theme:S.theme,themeChosen:S.themeChosen,reminder:S.reminder,friends:S.friends,a4:S.a4};
-  S={done:{},xp:0,unlockAll:false,a4:keep.a4,theme:keep.theme||"grad-azul",themeChosen:!!keep.themeChosen,onboarded:true,
+  S={done:{},xp:0,unlockAll:false,a4:keep.a4,theme:keep.theme||"auto",themeChosen:!!keep.themeChosen,onboarded:true,
      profile:keep.profile,reminder:keep.reminder,
      streak:{count:0,last:"",days:[]},friends:keep.friends};
   save(); refreshHeader(); renderProgress(); toast("Progresso apagado. Recomeçando do nível 0 🌱");
@@ -2865,7 +2974,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.8</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.9</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -2874,8 +2983,9 @@ function showOnboarding(){
       usuário (@) é opcional e pode ser criado depois em
       Configurações → Meu perfil.</p>
     <div class="field"><label>Tema</label><div class="seg">
+      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';S.themeChosen=true;save();applyTheme();showOnboarding()">📱 Automático (segue o sistema)</button>
+      <button class="${S.theme==="grad-ceu"?"sel":""}" onclick="S.theme='grad-ceu';S.themeChosen=true;save();applyTheme();showOnboarding()">🩵 Azul Céu</button>
       <button class="${S.theme==="grad-azul"?"sel":""}" onclick="S.theme='grad-azul';S.themeChosen=true;save();applyTheme();showOnboarding()">🌌 Azul Profundo</button>
-      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';S.themeChosen=true;save();applyTheme();showOnboarding()">📱 Automático</button>
       <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';S.themeChosen=true;save();applyTheme();showOnboarding()">☀️ Claro</button>
       <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';S.themeChosen=true;save();applyTheme();showOnboarding()">🌙 Escuro</button>
       <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';S.themeChosen=true;save();applyTheme();showOnboarding()">⚫ AMOLED</button>
@@ -4291,7 +4401,7 @@ function resetAll(){
   const keep={profile:S.profile,theme:S.theme,themeChosen:S.themeChosen,accent:S.accent,accentCustom:S.accentCustom,accentChosen:S.accentChosen,
     fontScale:S.fontScale,reduceMotion:S.reduceMotion,completionSound:S.completionSound!==false,
     reminder:S.reminder,friends:S.friends,a4:S.a4,referralId:S.referralId};
-  S={done:{},xp:0,unlockAll:false,a4:keep.a4||440,theme:keep.theme||"grad-azul",themeChosen:!!keep.themeChosen,
+  S={done:{},xp:0,unlockAll:false,a4:keep.a4||440,theme:keep.theme||"auto",themeChosen:!!keep.themeChosen,
      onboarded:true,profile:keep.profile,reminder:keep.reminder,
      streak:{count:0,last:"",days:[],freezes:1,freezeMonth:""},
      friends:keep.friends||[],scores:{},review:{},pass:{},trophies:{},collectionCelebrated:false,moduleTrophiesCelebrated:{},referral:S.referral||{claimed:{},welcomed:false},exams:{},
@@ -4334,13 +4444,15 @@ function renderProgress(){
    <div class="card">
      <div class="field" style="margin-top:0"><label>Tema</label>
      <div class="seg seg-theme">
-       <button class="${S.theme==="auto"?"sel":""}" data-theme-btn="auto" onclick="setTheme('auto')">Automático</button>
+       <button class="${S.theme==="auto"?"sel":""}" data-theme-btn="auto" onclick="setTheme('auto')">Automático (segue o sistema)</button>
        <button class="${S.theme==="light"?"sel":""}" data-theme-btn="light" onclick="setTheme('light')">Claro</button>
        <button class="${S.theme==="dark"?"sel":""}" data-theme-btn="dark" onclick="setTheme('dark')">Escuro</button>
        <button class="${S.theme==="amoled"?"sel":""}" data-theme-btn="amoled" onclick="setTheme('amoled')">AMOLED</button>
      </div>
-     <p class="small-note" style="margin:8px 0 0"><b>Automático</b> segue o tema
-       claro/escuro do celular. O AMOLED é manual, para telas OLED.</p></div>
+     <p class="small-note" style="margin:8px 0 0"><b>Automático (segue o
+       sistema)</b> é o padrão: celular no claro abre em <b>Azul Céu</b>
+       (branco com azul gradiente) e no escuro em <b>Azul Profundo</b>,
+       acompanhando a troca na hora. O AMOLED é manual, para telas OLED.</p></div>
      ${gradientThemesHTML()}
      <div class="field"><label>Cor de destaque</label>
        <div class="swatches">${Object.keys(ACCENTS).map(k=>
@@ -4422,7 +4534,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -5720,7 +5832,7 @@ openLesson=function(i){
 
 /* ============ v4.10: automático (segue o celular) -> claro -> escuro -> AMOLED ============ */
 const THEME_CYCLE=["auto","light","dark","amoled"];
-const THEME_LABEL={auto:"Tema automático (segue o celular) 📱",
+const THEME_LABEL={auto:"Automático (segue o sistema) 📱",
   light:"Tema claro ☀️",dark:"Tema escuro 🌙",
   amoled:"Tema 100% AMOLED ⚫"};
 const THEME_ICON={light:"icon-light.png",dark:"icon-dark.png",
@@ -5730,6 +5842,7 @@ const THEME_ICON={light:"icon-light.png",dark:"icon-dark.png",
    de destaque SUGERIDA do tema: so e aplicada se o usuario nunca
    escolheu uma cor propria (S.accentChosen); cor propria sempre vence. */
 const GRAD_THEMES={
+  "grad-ceu":{name:"Azul Céu",top:"#ffffff",mid:"#e8f3fc",end:"#cfe7f8",accent:"#3ea6d8",light:true},
   "grad-azul":{name:"Azul Profundo",top:"#0b2f5c",mid:"#04101f",accent:"#3ea6d8"},
   "grad-marsala":{name:"Marsala",top:"#5c1a2b",mid:"#1d060e",accent:"#e58aa5"},
   "grad-violeta":{name:"Violeta Noturno",top:"#34185e",mid:"#120722",accent:"#a970d8"},
@@ -5743,7 +5856,8 @@ function isGradTheme(t){return Object.prototype.hasOwnProperty.call(GRAD_THEMES,
 function validThemePref(t){
   return ["auto","light","dark","amoled"].includes(t)||isGradTheme(t);}
 function themeIconFor(t){
-  /* gradientes usam a variante escura do icone */
+  /* Azul Ceu (claro) usa a variante clara; demais gradientes, a escura */
+  if(t==="grad-ceu")return "icon-light.png";
   return isGradTheme(t)?"icon-dark.png":(THEME_ICON[t]||"icon-dark.png");}
 function gradThemeLabel(t){
   return isGradTheme(t)?"Tema "+GRAD_THEMES[t].name:"";}
@@ -5755,13 +5869,14 @@ function gradientThemesHTML(){
       return `<button class="grad-swatch ${S.theme===k?"sel":""}"
         data-grad-btn="${k}" onclick="setTheme('${k}')"
         aria-label="Tema ${g.name}">
-        <span class="grad-face" style="background:linear-gradient(160deg,${g.top} 0%,${g.mid} 58%,#000000 100%)">
+        <span class="grad-face" style="background:linear-gradient(160deg,${g.top} 0%,${g.mid} 58%,${g.end||"#000000"} 100%)">
           <span class="grad-dot" style="background:${g.accent}"></span></span>
         <span class="grad-name">${g.name}</span></button>`;}).join("")}
     </div>
-    <p class="small-note" style="margin:8px 0 0">Fundo em gradiente até o
-      preto, com a partitura clara como papel. Sua cor de destaque
-      continua valendo por cima do tema.</p></div>`;
+    <p class="small-note" style="margin:8px 0 0">Gradientes escuros até o
+      preto e o <b>Azul Céu</b> branco com azul, todos com transparência
+      e a partitura clara como papel. Sua cor de destaque continua
+      valendo por cima do tema.</p></div>`;
 }
 const THEME_NEXT_ICON={auto:"☀️",light:"🌙",dark:"⚫",amoled:"📱"};
 const _sysDarkMQ=window.matchMedia?
@@ -5773,17 +5888,16 @@ function systemTheme(){
     return b.systemDark()?"dark":"light";}catch(e){}
   return _sysDarkMQ&&_sysDarkMQ.matches?"dark":"light";
 }
-function currentTheme(){ /* escolha explicita, ou Azul Profundo padrao */
+function currentTheme(){ /* escolha explicita, ou auto (segue o sistema) */
   return themePrefInfo(S).theme;
 }
-function resolvedTheme(){ /* tema efetivo: automático vira claro/escuro */
-  const t=currentTheme();
-  return t==="auto"?systemTheme():t;
+function resolvedTheme(){ /* auto: escuro->Azul Profundo, claro->Azul Ceu */
+  return resolvedThemeFor(currentTheme(),systemTheme());
 }
 applyTheme=function(){
   const t=resolvedTheme();
   document.documentElement.setAttribute("data-theme",t);
-  document.documentElement.style.colorScheme=t==="light"?"light":"dark";
+  document.documentElement.style.colorScheme=(t==="light"||t==="grad-ceu")?"light":"dark";
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",
     t==="light"?"#ffffff":t==="amoled"?"#000000"
@@ -5792,11 +5906,12 @@ applyTheme=function(){
   if(b){b.textContent=THEME_NEXT_ICON[currentTheme()]||"📱";
     b.setAttribute("aria-label",
       "Alternar tema: automático, claro, escuro e AMOLED");}
-  document.querySelectorAll(".brand .logo img").forEach(img=>{
-    if(!img.src.endsWith(themeIconFor(t)))img.src=themeIconFor(t);
+  document.querySelectorAll("img").forEach(img=>{
+    if(/icon-(light|dark|amoled)\.png($|\?)/.test(img.src)
+      &&!img.src.endsWith(themeIconFor(t)))img.src=themeIconFor(t);
   });
 };
-/* sistema mudou com o app aberto: reaplica na hora (só no automático) */
+/* sistema mudou com o app aberto: acompanha na hora (padrao/auto) */
 if(_sysDarkMQ){
   const _onSysTheme=()=>{if(currentTheme()==="auto")applyTheme();};
   if(_sysDarkMQ.addEventListener)
