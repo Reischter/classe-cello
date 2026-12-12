@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Classe Cello — Convite</title>
+<meta name="description" content="Aprenda violoncelo com o Método Dotzauer, Volume 2: 108 lições, afinador e prática guiada.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100svh;color:#f4f4f5;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(700px 460px at 50% 0%,rgba(224,122,95,.18),transparent 65%),
+               radial-gradient(900px 600px at 50% 115%,rgba(232,163,61,.12),transparent 60%),
+               linear-gradient(180deg,#141114,#0d0b0e 55%,#090809);
+    display:flex;flex-direction:column;align-items:center;padding:36px 20px 48px}
+  .icon{width:96px;height:96px;border-radius:26px;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(245,200,110,.25)}
+  h1{font-family:Georgia,"Playfair Display","Times New Roman",serif;font-style:italic;font-weight:700;
+    font-size:46px;margin:18px 0 4px;text-align:center;
+    background:linear-gradient(120deg,#f5c86e,#e8a33d 40%,#e07a5f 85%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{margin:0;color:#d6c9bd;font-size:11.5px;font-weight:700;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;text-align:center}
+  .pitch{max-width:420px;text-align:center;color:#d4d4d8;font-size:16px;line-height:1.55;margin:22px 0 6px}
+  .pitch b{color:#f5c86e}
+  .card{width:100%;max-width:440px;background:rgba(28,28,31,.85);border:1px solid #2f2f36;
+    border-radius:22px;padding:22px;margin-top:20px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .card h2{margin:0 0 6px;font-size:18px}
+  .card p{margin:0;color:#a1a1aa;font-size:14.5px;line-height:1.55}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;border:none;cursor:pointer;
+    border-radius:16px;padding:17px;font-size:17px;font-weight:800;margin-top:16px;color:#fff;
+    background:linear-gradient(135deg,#e8a33d,#e07a5f);box-shadow:0 6px 0 #9a4a33,0 14px 28px rgba(0,0,0,.45)}
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #9a4a33}
+  .btn.secondary{background:#26262b;box-shadow:0 6px 0 #17171a;color:#f4f4f5;border:1px solid #3f3f46}
+  ol.steps{margin:14px 0 0;padding-left:22px;color:#d4d4d8;font-size:15px;line-height:1.7}
+  ol.steps b{color:#f5c86e}
+  .code-box{margin-top:16px;background:#0f0f11;border:1px dashed rgba(245,200,110,.5);border-radius:16px;
+    padding:16px;text-align:center}
+  .code-box small{display:block;color:#a1a1aa;font-size:12px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px}
+  .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:19px;font-weight:800;letter-spacing:.04em;color:#f5c86e;word-break:break-all}
+  .copy{margin-top:12px;background:#26262b;color:#f4f4f5;border:1px solid #3f3f46;border-radius:12px;
+    padding:11px 18px;font-size:14.5px;font-weight:700;cursor:pointer}
+  .hidden{display:none!important}
+  .foot{margin-top:26px;color:#71717a;font-size:12.5px;text-align:center;max-width:420px;line-height:1.6}
+</style>
+</head>
+<body>
+  <img class="icon" src="icon-192.png" alt="Classe Cello">
+  <h1>Classe Cello</h1>
+  <p class="tag">Método Dotzauer · Volume 2</p>
+  <p class="pitch" id="pitch">Você foi convidado para aprender violoncelo com <b>108 lições guiadas</b>, afinador e prática passo a passo — do nível 0 ao avançado.</p>
+
+  <section class="card hidden" id="card-android">
+    <h2>📱 Você está no Android</h2>
+    <p>Baixe o aplicativo oficial e instale. Ao abrir, crie seu perfil e cole o código de convite abaixo para ganhar <b>+100 XP</b> de boas-vindas.</p>
+    <a class="btn" id="btn-apk" href="https://drive.google.com/uc?id=1gSlExWTFRBwIuwxykspqqRugvkGVMXoW&amp;export=download">Baixar o aplicativo</a>
+    <p style="margin-top:12px;font-size:13px">Se o Android pedir, permita a instalação de apps desta fonte — é só desta vez.</p>
+  </section>
+
+  <section class="card hidden" id="card-ios">
+    <h2>🍎 Você está no iPhone</h2>
+    <p>No iPhone o Classe Cello instala direto pelo Safari, sem App Store:</p>
+    <ol class="steps">
+      <li>Toque em <b>Abrir o Classe Cello</b> abaixo</li>
+      <li>No Safari, toque em <b>Compartilhar</b> (quadrado com seta)</li>
+      <li>Escolha <b>Adicionar à Tela de Início</b></li>
+      <li>Abra pelo ícone novo, crie seu perfil e cole o código de convite para ganhar <b>+100 XP</b></li>
+    </ol>
+    <a class="btn" id="btn-pwa" href="./">Abrir o Classe Cello</a>
+  </section>
+
+  <section class="card hidden" id="card-desktop">
+    <h2>🎻 Instale no seu celular</h2>
+    <p>Abra este mesmo link no celular para instalar do jeito certo para o seu aparelho — ou escolha:</p>
+    <a class="btn" href="https://drive.google.com/uc?id=1gSlExWTFRBwIuwxykspqqRugvkGVMXoW&amp;export=download">Android — baixar o aplicativo</a>
+    <a class="btn secondary" href="./">iPhone — abrir a versão web</a>
+  </section>
+
+  <section class="card hidden" id="card-code">
+    <div class="code-box" style="margin-top:0">
+      <small>Seu código de convite</small>
+      <div class="code" id="invite-code"></div>
+      <button class="copy" id="btn-copy" type="button">Copiar código</button>
+    </div>
+    <p style="margin-top:12px">Depois de instalar e criar seu perfil, cole esse código em <b>Configurações → Convidar amigos</b> para receber os +100 XP.</p>
+  </section>
+
+  <p class="foot">Classe Cello · funciona offline · seu progresso fica salvo no seu aparelho, sem compartilhar dados pessoais.</p>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var code = (params.get("convite") || "").trim();
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/i.test(ua);
+
+  if (isAndroid) document.getElementById("card-android").classList.remove("hidden");
+  else if (isIOS) document.getElementById("card-ios").classList.remove("hidden");
+  else document.getElementById("card-desktop").classList.remove("hidden");
+
+  if (code) {
+    document.getElementById("card-code").classList.remove("hidden");
+    document.getElementById("invite-code").textContent = code;
+    var m = code.match(/^CC-([A-Za-z0-9_.-]+)-/);
+    if (m) {
+      document.getElementById("pitch").innerHTML =
+        "<b>@" + m[1] + "</b> convidou você para aprender violoncelo com <b>108 lições guiadas</b>, afinador e prática passo a passo — e você já começa com <b>+100 XP</b>.";
+    }
+    document.getElementById("btn-copy").addEventListener("click", function () {
+      var btn = this;
+      function done() { btn.textContent = "Código copiado ✓"; setTimeout(function(){ btn.textContent = "Copiar código"; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = code; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta); done();
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

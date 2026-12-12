@@ -1,0 +1,32 @@
+{
+  "name": "Classe Cello — Dotzauer Vol. 2",
+  "short_name": "Classe Cello",
+  "description": "Aprenda violoncelo com o Método Dotzauer, Volume 2: 120 lições, afinador e prática guiada.",
+  "lang": "pt-BR",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0b0e",
+  "theme_color": "#0d0b0e",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
