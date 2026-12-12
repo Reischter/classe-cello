@@ -1154,6 +1154,74 @@ body.auth-gated #support-fab{visibility:hidden}
 .support-modal .support-icon{overflow:hidden}
 .support-modal .support-icon img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .support-modal p{color:var(--muted);line-height:1.6;font-size:15px}
+
+/* ===== 1.1.1.5: temas em gradiente (pedido do Lucas) =====
+   Fundo estatico em gradiente suave cor -> preto, superficies
+   translucidas, texto claro legivel, partitura clara tipo papel
+   (como no AMOLED). Sem animacao de fundo. */
+html[data-theme="grad-azul"]{--grad-top:#0b2f5c;--grad-mid:#04101f;--muted:#b9c9dc}
+html[data-theme="grad-marsala"]{--grad-top:#5c1a2b;--grad-mid:#1d060e;--muted:#dec3c9}
+html[data-theme="grad-violeta"]{--grad-top:#34185e;--grad-mid:#120722;--muted:#cdc2e6}
+html[data-theme="grad-floresta"]{--grad-top:#0f3d27;--grad-mid:#04150d;--muted:#bcd8c6}
+html[data-theme="grad-grafite"]{--grad-top:#2b3442;--grad-mid:#0b0e13;--muted:#c3cad4}
+html[data-theme="grad-bronze"]{--grad-top:#4d2f14;--grad-mid:#170c04;--muted:#e0cdb4}
+html[data-theme="grad-oceano"]{--grad-top:#073f45;--grad-mid:#02181b;--muted:#b7dcdc}
+html[data-theme="grad-terracota"]{--grad-top:#572512;--grad-mid:#1a0b04;--muted:#e6c9b8}
+html[data-theme^="grad-"]{
+  --bg:var(--grad-mid);--bg2:rgba(0,0,0,.45);
+  --card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.10);
+  --line:rgba(255,255,255,.16);--text:#f7f5f2;
+  --shadow:0 6px 0 rgba(0,0,0,.35)}
+html[data-theme^="grad-"] body{
+  background:radial-gradient(900px 520px at 50% -10%,
+      color-mix(in srgb,var(--grad-top) 82%,#ffffff) 0%,transparent 62%),
+    linear-gradient(180deg,var(--grad-top) 0%,var(--grad-mid) 52%,#000000 100%)
+    fixed}
+html[data-theme^="grad-"] header.top,
+html[data-theme^="grad-"] nav.tabs{
+  background:rgba(0,0,0,.52);backdrop-filter:blur(10px)}
+html[data-theme^="grad-"] .card,
+html[data-theme^="grad-"] details.theory,
+html[data-theme^="grad-"] details.menu,
+html[data-theme^="grad-"] .stat{backdrop-filter:blur(6px)}
+html[data-theme^="grad-"] .modal{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--grad-top) 62%,#000000) 0%,
+    var(--grad-mid) 60%,#050505 100%);
+  border:1px solid var(--line)}
+html[data-theme^="grad-"] .check,
+html[data-theme^="grad-"] .quiz-opt,
+html[data-theme^="grad-"] .field input,
+html[data-theme^="grad-"] .chip,
+html[data-theme^="grad-"] .gate-row,
+html[data-theme^="grad-"] .rec-item,
+html[data-theme^="grad-"] .pix-key{background:rgba(0,0,0,.34)}
+html[data-theme^="grad-"] .anim-box{
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.30))}
+html[data-theme^="grad-"] .unit-head{
+  background:rgba(255,255,255,.06)!important;border:1px solid var(--line)}
+html[data-theme^="grad-"] .stand{
+  background:linear-gradient(180deg,var(--grad-top) 0%,var(--grad-mid) 52%,#000000 100%)}
+/* partitura sempre clara (papel), tambem nos gradientes */
+html[data-theme^="grad-"] .sheet-box{background:#ffffff;border:1px solid rgba(255,255,255,.25)}
+html[data-theme^="grad-"] .sheet-box .sheet-title{color:#33333a}
+html[data-theme^="grad-"] .listen-sheet-scroll{border:1px solid var(--line)}
+html[data-theme^="grad-"] .listen-sheet-scroll .sheet-box{background:#ffffff}
+/* grade de amostras dos temas em gradiente (Configuracoes -> Aparencia) */
+.grad-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0 4px}
+@media(min-width:480px){.grad-grid{grid-template-columns:repeat(4,1fr)}}
+.grad-swatch{border:2px solid var(--line);border-radius:16px;cursor:pointer;
+  padding:0;overflow:hidden;background:none;color:#ffffff;text-align:left;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.grad-swatch .grad-face{display:block;height:58px;position:relative}
+.grad-swatch .grad-dot{position:absolute;right:9px;top:9px;width:15px;height:15px;
+  border-radius:50%;border:2px solid rgba(255,255,255,.9)}
+.grad-swatch .grad-name{display:block;padding:8px 10px 10px;font-size:13px;
+  font-weight:800;color:var(--text);background:var(--card2)}
+.grad-swatch.sel{border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--accent)}
+body.reduce-motion .grad-swatch{transition:none}
+
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -2355,7 +2423,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.4 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.5 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2587,6 +2655,7 @@ function renderProgress(){
        <button class="${S.theme==="dark"?"sel":""}" onclick="setTheme('dark')">🌙 Escuro</button>
        <button class="${S.theme==="amoled"?"sel":""}" onclick="setTheme('amoled')">⚫ AMOLED</button>
      </div>
+     ${gradientThemesHTML()}
      <div class="field"><label>Cor de destaque</label>
        <div class="swatches">${Object.keys(ACCENTS).map(k=>
          `<button class="swatch ${S.accent===k?"sel":""}" aria-label="Cor de destaque"
@@ -2652,7 +2721,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.4 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.5 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2756,7 +2825,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.4</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.5</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4177,7 +4246,7 @@ function downloadPiecePdf(k){
 /* ===================== v3.9: reset correto + menus ===================== */
 function resetAll(){
   if(!confirm("Apagar progresso, XP, troféus e ofensiva e recomeçar a trilha do início? Seu perfil, foto e tema serão mantidos."))return;
-  const keep={profile:S.profile,theme:S.theme,accent:S.accent,
+  const keep={profile:S.profile,theme:S.theme,accent:S.accent,accentCustom:S.accentCustom,accentChosen:S.accentChosen,
     fontScale:S.fontScale,reduceMotion:S.reduceMotion,completionSound:S.completionSound!==false,
     reminder:S.reminder,friends:S.friends,a4:S.a4,referralId:S.referralId};
   S={done:{},xp:0,unlockAll:false,a4:keep.a4||440,theme:keep.theme||"auto",
@@ -4186,7 +4255,7 @@ function resetAll(){
      friends:keep.friends||[],scores:{},review:{},pass:{},trophies:{},collectionCelebrated:false,moduleTrophiesCelebrated:{},referral:S.referral||{claimed:{},welcomed:false},exams:{},
      seen21:true,seen22:true,seen30:true,seen31:true,v3migrated:true,mig45:true,mig48:true,mig49:true,mig410:true,mig415:true,placementDone:true,
      referralId:keep.referralId,
-     accent:keep.accent||"azul",fontScale:keep.fontScale||1,
+     accent:keep.accent||"azul",accentCustom:keep.accentCustom,accentChosen:!!keep.accentChosen,fontScale:keep.fontScale||1,
      reduceMotion:!!keep.reduceMotion,completionSound:keep.completionSound!==false,ccb:{fav:{},done:{},titles:{}}};
   save(); applyTheme(); refreshHeader();
   window._scrollCurrent=true;
@@ -4230,6 +4299,7 @@ function renderProgress(){
      </div>
      <p class="small-note" style="margin:8px 0 0"><b>Automático</b> segue o tema
        claro/escuro do celular. O AMOLED é manual, para telas OLED.</p></div>
+     ${gradientThemesHTML()}
      <div class="field"><label>Cor de destaque</label>
        <div class="swatches">${Object.keys(ACCENTS).map(k=>
          `<button class="swatch ${S.accent===k?"sel":""}" aria-label="Cor de destaque"
@@ -4309,7 +4379,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.4 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.5 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -5612,6 +5682,44 @@ const THEME_LABEL={auto:"Tema automático (segue o celular) 📱",
   amoled:"Tema 100% AMOLED ⚫"};
 const THEME_ICON={light:"icon-light.png",dark:"icon-dark.png",
   amoled:"icon-amoled.png"};
+/*grad-pure-start*/
+/* 1.1.1.5: temas em gradiente (cor escura -> preto). "accent" e a cor
+   de destaque SUGERIDA do tema: so e aplicada se o usuario nunca
+   escolheu uma cor propria (S.accentChosen); cor propria sempre vence. */
+const GRAD_THEMES={
+  "grad-azul":{name:"Azul Profundo",top:"#0b2f5c",mid:"#04101f",accent:"#3ea6d8"},
+  "grad-marsala":{name:"Marsala",top:"#5c1a2b",mid:"#1d060e",accent:"#e58aa5"},
+  "grad-violeta":{name:"Violeta Noturno",top:"#34185e",mid:"#120722",accent:"#a970d8"},
+  "grad-floresta":{name:"Verde Floresta",top:"#0f3d27",mid:"#04150d",accent:"#4cc38a"},
+  "grad-grafite":{name:"Grafite",top:"#2b3442",mid:"#0b0e13",accent:"#8fb8d8"},
+  "grad-bronze":{name:"Bronze",top:"#4d2f14",mid:"#170c04",accent:"#e8a33d"},
+  "grad-oceano":{name:"Oceano",top:"#073f45",mid:"#02181b",accent:"#2fb3a3"},
+  "grad-terracota":{name:"Terracota",top:"#572512",mid:"#1a0b04",accent:"#e07a5f"}
+};
+function isGradTheme(t){return Object.prototype.hasOwnProperty.call(GRAD_THEMES,t||"");}
+function validThemePref(t){
+  return ["auto","light","dark","amoled"].includes(t)||isGradTheme(t);}
+function themeIconFor(t){
+  /* gradientes usam a variante escura do icone */
+  return isGradTheme(t)?"icon-dark.png":(THEME_ICON[t]||"icon-dark.png");}
+function gradThemeLabel(t){
+  return isGradTheme(t)?"Tema "+GRAD_THEMES[t].name:"";}
+/*grad-pure-end*/
+function gradientThemesHTML(){
+  return `<div class="field"><label>Temas em gradiente</label>
+    <div class="grad-grid">${Object.keys(GRAD_THEMES).map(k=>{
+      const g=GRAD_THEMES[k];
+      return `<button class="grad-swatch ${S.theme===k?"sel":""}"
+        data-grad-btn="${k}" onclick="setTheme('${k}')"
+        aria-label="Tema ${g.name}">
+        <span class="grad-face" style="background:linear-gradient(160deg,${g.top} 0%,${g.mid} 58%,#000000 100%)">
+          <span class="grad-dot" style="background:${g.accent}"></span></span>
+        <span class="grad-name">${g.name}</span></button>`;}).join("")}
+    </div>
+    <p class="small-note" style="margin:8px 0 0">Fundo em gradiente até o
+      preto, com a partitura clara como papel. Sua cor de destaque
+      continua valendo por cima do tema.</p></div>`;
+}
 const THEME_NEXT_ICON={auto:"☀️",light:"🌙",dark:"⚫",amoled:"📱"};
 const _sysDarkMQ=window.matchMedia?
   window.matchMedia("(prefers-color-scheme: dark)"):null;
@@ -5622,8 +5730,8 @@ function systemTheme(){
     return b.systemDark()?"dark":"light";}catch(e){}
   return _sysDarkMQ&&_sysDarkMQ.matches?"dark":"light";
 }
-function currentTheme(){ /* preferência salva */
-  return THEME_CYCLE.includes(S.theme)?S.theme:"auto";
+function currentTheme(){ /* preferência salva (inclui gradientes) */
+  return validThemePref(S.theme)?S.theme:"auto";
 }
 function resolvedTheme(){ /* tema efetivo: automático vira claro/escuro */
   const t=currentTheme();
@@ -5635,13 +5743,14 @@ applyTheme=function(){
   document.documentElement.style.colorScheme=t==="light"?"light":"dark";
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",
-    t==="light"?"#ffffff":t==="amoled"?"#000000":"#0f0f11");
+    t==="light"?"#ffffff":t==="amoled"?"#000000"
+    :isGradTheme(t)?GRAD_THEMES[t].mid:"#0f0f11");
   const b=$("#theme-btn");
-  if(b){b.textContent=THEME_NEXT_ICON[currentTheme()];
+  if(b){b.textContent=THEME_NEXT_ICON[currentTheme()]||"📱";
     b.setAttribute("aria-label",
       "Alternar tema: automático, claro, escuro e AMOLED");}
   document.querySelectorAll(".brand .logo img").forEach(img=>{
-    if(!img.src.endsWith(THEME_ICON[t]))img.src=THEME_ICON[t];
+    if(!img.src.endsWith(themeIconFor(t)))img.src=themeIconFor(t);
   });
 };
 /* sistema mudou com o app aberto: reaplica na hora (só no automático) */
@@ -5684,11 +5793,21 @@ setTheme=function(t){
 /* Atualiza os botões no lugar, sem redesenhar a tela (o menu Aparência
    não fecha e a seleção muda de cor na hora). */
 setTheme=function(t){
-  S.theme=t; save(); applyTheme(); animateThemeIcon(); haptic(35);
+  if(!validThemePref(t))t="auto";
+  S.theme=t;
+  /* destaque sugerido do gradiente: so se nunca escolheu cor propria */
+  if(isGradTheme(t)&&!S.accentChosen){
+    S.accent="custom"; S.accentCustom=GRAD_THEMES[t].accent;
+    if(typeof markAccentSelection==="function")markAccentSelection();
+  }
+  save(); applyTheme(); animateThemeIcon(); haptic(35);
   document.querySelectorAll("[data-theme-btn]").forEach(b=>{
     b.classList.toggle("sel",b.getAttribute("data-theme-btn")===t);
   });
-  toast(THEME_LABEL[currentTheme()]);
+  document.querySelectorAll("[data-grad-btn]").forEach(b=>{
+    b.classList.toggle("sel",b.getAttribute("data-grad-btn")===t);
+  });
+  toast(THEME_LABEL[currentTheme()]||gradThemeLabel(currentTheme()));
 };
 
 
@@ -5727,12 +5846,13 @@ function markAccentSelection(){
   });
 }
 setAccent=function(k){
-  S.accent=k; save(); applyTheme(); markAccentSelection(); haptic(25);
+  S.accent=k; S.accentChosen=true;
+  save(); applyTheme(); markAccentSelection(); haptic(25);
   toast("Cor aplicada");
 };
 function setCustomAccent(hex,announce){
   if(!/^#[0-9a-f]{6}$/i.test(hex||""))return;
-  S.accent="custom"; S.accentCustom=hex.toLowerCase();
+  S.accent="custom"; S.accentCustom=hex.toLowerCase(); S.accentChosen=true;
   save(); applyTheme(); markAccentSelection();
   if(announce){haptic(30);toast("Cor aplicada");}
 }
@@ -5769,7 +5889,7 @@ openStand=function(i){
 showOnboarding=function(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
-    <div style="text-align:center"><img src="${THEME_ICON[resolvedTheme()]}"
+    <div style="text-align:center"><img src="${themeIconFor(resolvedTheme())}"
       alt="Classe Cello" style="width:96px;height:96px;border-radius:26px"></div>
     <h2 style="text-align:center;margin-bottom:4px">Bem-vindo ao Classe Cello</h2>
     <p class="small-note" style="text-align:center;margin-top:0">
@@ -8870,7 +8990,7 @@ function ccNeedsActivation(st){
   window.showActivation=function(){
     const root=$("#modal-root"); if(!root)return;
     root.innerHTML=`<div class="modal-bg"><div class="modal" style="text-align:center">
-      <div><img src="${THEME_ICON[resolvedTheme()]}" alt="Classe Cello"
+      <div><img src="${themeIconFor(resolvedTheme())}" alt="Classe Cello"
         style="width:96px;height:96px;border-radius:26px"></div>
       <h2 style="margin-bottom:4px">Ative seu Classe Cello</h2>
       <p class="small-note" style="margin-top:0">Digite a chave de ativação que você
@@ -9425,7 +9545,7 @@ function authEscapeHtml(s){
 
     root.innerHTML='<div class="modal-bg" id="auth-bg"><div class="modal" style="text-align:center;position:relative">'
       +(mandatory?"":'<button type="button" class="auth-close" id="auth-close" aria-label="Fechar">✕</button>')
-      +'<div><img src="'+THEME_ICON[resolvedTheme()]+'" alt="Classe Cello" '
+      +'<div><img src="'+themeIconFor(resolvedTheme())+'" alt="Classe Cello" '
       +'style="width:84px;height:84px;border-radius:24px"></div>'
       +'<h2 style="margin-bottom:4px">'+titles[authMode]+'</h2>'
       +'<p class="small-note" style="margin-top:0">'+subtitles[authMode]+'</p>'
@@ -9700,7 +9820,7 @@ function supportFabVisible(st){
   fab.id="support-fab"; fab.type="button";
   fab.setAttribute("aria-label","Apoiar o Classe Cello");
   fab.title="Apoiar o Classe Cello";
-  fab.innerHTML='<img alt="" src="'+THEME_ICON[resolvedTheme()]+'">';
+  fab.innerHTML='<img alt="" src="'+themeIconFor(resolvedTheme())+'">';
   document.body.appendChild(fab);
 
   window.showSupportModal=function(){
@@ -9708,7 +9828,7 @@ function supportFabVisible(st){
     root.innerHTML='<div class="modal-bg" onclick="closeModal()">'
       +'<div class="modal support-modal" onclick="event.stopPropagation()">'
       +'<div class="support-icon"><img alt="" src="'
-      +THEME_ICON[resolvedTheme()]+'"></div>'
+      +themeIconFor(resolvedTheme())+'"></div>'
       +'<h2>Apoie o Classe Cello 💛</h2>'
       +'<p>O Classe Cello é gratuito e feito com carinho para quem estuda '
       +'pelo método Dotzauer. Se ele tem ajudado nos seus estudos, considere '
@@ -9740,7 +9860,7 @@ function supportFabVisible(st){
     });
     fab.classList.toggle("show",show);
     const img=fab.querySelector("img");
-    const want=THEME_ICON[resolvedTheme()];
+    const want=themeIconFor(resolvedTheme());
     if(img&&!img.src.endsWith(want))img.src=want;
   }
   window.__support435={visible:supportFabVisible,update:updateSupportFab,
