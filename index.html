@@ -1634,12 +1634,44 @@ function buildFriendsRequest(kind,cfg,session,args){
       +"&select=user_id,name,username,invite_code,xp,streak,accent,updated_at",
       method:"GET",headers:headers,body:null};
   }
+  if(kind==="profilesSearch"){
+    const term=sanitizeFriendSearch(args.term);
+    if(!term)return null;
+    const t=encodeURIComponent(term);
+    return {url:base+"/rest/v1/profiles?or=(name.ilike.*"+t
+      +"*,username.ilike.*"+t+"*)"
+      +"&select=user_id,name,username,xp,streak,accent,updated_at"
+      +"&order=xp.desc&limit=20",
+      method:"GET",headers:headers,body:null};
+  }
   if(kind==="friendshipInsert"){
     headers["Prefer"]="resolution=ignore-duplicates,return=minimal";
     return {url:base+"/rest/v1/friendships",method:"POST",headers:headers,
       body:[{inviter_id:args.inviterId,invitee_id:session.user&&session.user.id}]};
   }
   return null;
+}
+/* 1.1.1.10: busca de amigos por nome ou @usuário (parcial, ilike).
+   Limpa o termo para não quebrar a sintaxe do PostgREST nem virar
+   curinga: @ inicial é opcional, %, _, vírgula, parênteses e *
+   saem; espaços internos viram um só. */
+function sanitizeFriendSearch(raw){
+  return String(raw||"").trim().replace(/^@+/,"")
+    .replace(/[%_,()*\\]/g," ").replace(/\s+/g," ").trim().slice(0,40);
+}
+/* anota resultados: sem duplicar, marcando eu mesmo e quem já é amigo */
+function annotateSearchResults(results,myId,friendIds){
+  const friends={}; (friendIds||[]).forEach(function(id){friends[id]=1;});
+  const seen={},out=[];
+  (results||[]).forEach(function(p){
+    if(!p||!p.user_id||seen[p.user_id])return;
+    seen[p.user_id]=1;
+    out.push({user_id:p.user_id,name:p.name||"Aluno(a) de violoncelo",
+      username:p.username||"",xp:Number(p.xp)||0,
+      streak:Number(p.streak)||0,accent:p.accent||"",
+      isMe:p.user_id===myId,isFriend:!!friends[p.user_id]});
+  });
+  return out;
 }
 function rankingEntries(me,friendProfiles){
   const seen={},out=[];
@@ -2572,7 +2604,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2747,24 +2779,23 @@ function renderFriends(){
       <span style="flex:1"><b>${f.name}</b><span>@${f.username||"amigo"} · adicionado em ${f.since||""}</span></span>
       <button class="btn secondary small" style="width:auto;margin:0;padding:9px 13px"
         onclick="removeFriend(${k})">Remover</button></div>`).join("")
-    :`<p class="small-note">Nenhum amigo ainda. Convide alguém e adicione o nome e o @usuário dele aqui para acompanhar quem estuda com você.</p>`;
+    :`<p class="small-note">Nenhum amigo ainda. Busque por nome ou @usuário
+      acima ou convide alguém pelo link no final desta tela.</p>`;
   $("#view-friends").innerHTML=`
-   <h2 style="margin:20px 0 4px">👥 Amigos</h2>
-   <p class="goal">Estudar junto mantém a ofensiva acesa. Convide amigos pelo WhatsApp, e-mail ou onde quiser.</p>
-   <div class="card"><div class="streak-hero">
-     <div class="big-flame"><span class="flame">🔥</span></div>
-     <div class="days">${streakAlive()} ${streakAlive()===1?"dia":"dias"} de ofensiva</div>
-     <p class="small-note" style="margin:0">@${S.profile.username} · ${S.xp} XP · ${doneCount()}/${LESSONS.length} aulas</p>
-     ${weekDotsHTML()}</div>
-     <button class="btn" onclick="shareInvite()">📨 Convidar amigos</button>
-     <p class="small-note">O convite leva seu @usuário e sua ofensiva. Quem receber instala o app e cria o perfil dele.</p></div>
-   <div class="card"><h3>➕ Adicionar amigo</h3>
-     <div class="field"><label>Nome do amigo</label>
-       <input type="text" id="friend-name" placeholder="Ex.: Maria"></div>
-     <div class="field"><label>@usuário dele no app</label>
-       <input type="text" id="friend-user" placeholder="Ex.: maria.cello"></div>
-     <button class="btn gold" onclick="addFriend()">Adicionar à minha lista</button></div>
-   <h3 style="margin:20px 0 6px">Meus amigos (${S.friends.length})</h3>${list}`;
+   <h2 style="margin:20px 0 4px">Amigos</h2>
+   <p class="goal">Estudar junto mantém a ofensiva acesa: acompanhe
+     o XP e a ofensiva 🔥 dos seus amigos.</p>
+   <div class="card"><h3>Adicionar amigo</h3>
+     <p class="small-note" style="margin-top:0">Entre na sua conta para
+       buscar amigos por nome ou @usuário.</p></div>
+   <div class="card"><h3>Meus amigos (${S.friends.length})</h3>${list}</div>
+   <div class="card"><h3>Convidar amigos</h3>
+     <p class="small-note" style="margin-top:0">Envie seu link: a pessoa
+       cria a conta e já entra como seu amigo, ganhando
+       <b>+100 XP</b> de boas-vindas. Você ganha um <b>baú de
+       ${CHEST_XP} XP</b> por amigo novo, automaticamente.</p>
+     <button class="btn" onclick="shareInvite()">Convidar amigos pelo link</button>
+   </div>`;
 }
 function addFriend(){
   const name=($("#friend-name").value||"").trim();
@@ -2870,7 +2901,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2974,7 +3005,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.9</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.10</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4534,7 +4565,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.9 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -4666,51 +4697,28 @@ function claimChest(){
 }
 function renderFriends(){
   refreshHeader();
-  const claimed=Object.keys((S.referral&&S.referral.claimed)||{});
   const list=S.friends.length?S.friends.map((f,k)=>`
     <div class="lib-item" style="cursor:default"><span class="ic">🎻</span>
       <span style="flex:1"><b>${f.name}</b><span>@${f.username||"amigo"} · adicionado em ${f.since||""}</span></span>
       <button class="btn secondary small" style="width:auto;margin:0;padding:9px 13px"
         onclick="removeFriend(${k})">Remover</button></div>`).join("")
-    :`<p class="small-note">Nenhum amigo ainda. Convide alguém e adicione o nome e o @usuário dele aqui.</p>`;
+    :`<p class="small-note">Nenhum amigo ainda. Busque por nome ou @usuário
+      acima ou convide alguém pelo link no final desta tela.</p>`;
   $("#view-friends").innerHTML=`
    <h2 style="margin:20px 0 4px">Amigos</h2>
-   <p class="goal">Estudar junto mantém a ofensiva acesa. O convite já leva o
-     <b>link do APK</b> e o seu código de indicação.</p>
-   <div class="card"><div class="streak-hero">
-     <div class="big-flame"><span class="flame">🔥</span></div>
-     <div class="days">${streakAlive()} ${streakAlive()===1?"dia":"dias"} de ofensiva</div>
-     <p class="small-note" style="margin:0">${S.profile.username?"@"+S.profile.username:(S.profile.name||"Você")} · ${S.xp} XP · ${doneCount()}/${LESSONS.length} aulas</p>
-     ${weekDotsHTML()}</div>
-     <button class="btn" onclick="shareInvite()">Convidar amigos com link do app</button>
-     <p class="small-note" style="text-align:center;margin-bottom:6px">Seu código de indicação</p>
-     <div class="code-box">${myReferralCode()}</div>
-     <p class="small-note">Quando um amigo entrar com o seu código, ele te devolve um
-       código de confirmação e você abre um <b>baú de ${CHEST_XP} XP</b> —
-       o suficiente para liberar um troféu raro, como o Cavalete Francês.
-       ${claimed.length?"Baús já abertos: "+claimed.length+" ("+claimed.map(u=>"@"+u).join(", ")+").":""}</p>
-   </div>
-   <div class="card"><h3>Abrir meu baú de XP</h3>
-     <p class="small-note" style="margin-top:0">Cole aqui o código de confirmação
-       que seu amigo te enviou ao entrar no app.</p>
-     <div class="field"><label>Código de confirmação</label>
-       <input type="text" id="chest-code" placeholder="OK-..."></div>
-     <button class="btn gold" onclick="claimChest()">Abrir baú de ${CHEST_XP} XP</button>
-     <div id="chest-result"></div></div>
-   <div class="card"><h3>Recebi um convite</h3>
-     <p class="small-note" style="margin-top:0">Alguém te indicou? Cole o código
-       de indicação dele e ganhe +100 XP de boas-vindas.</p>
-     <div class="field"><label>Código de indicação</label>
-       <input type="text" id="invite-code" placeholder="CC-..."></div>
-     <button class="btn" onclick="useInviteCode()">Usar código</button>
-     <div id="invite-result"></div></div>
+   <p class="goal">Estudar junto mantém a ofensiva acesa: acompanhe
+     o XP e a ofensiva 🔥 dos seus amigos.</p>
    <div class="card"><h3>Adicionar amigo</h3>
-     <div class="field"><label>Nome do amigo</label>
-       <input type="text" id="friend-name" placeholder="Ex.: Maria"></div>
-     <div class="field"><label>@usuário dele no app</label>
-       <input type="text" id="friend-user" placeholder="Ex.: maria.cello"></div>
-     <button class="btn gold" onclick="addFriend()">Adicionar à minha lista</button></div>
-   <h3 style="margin:20px 0 6px">Meus amigos (${S.friends.length})</h3>${list}`;
+     <p class="small-note" style="margin-top:0">Entre na sua conta para
+       buscar amigos por nome ou @usuário.</p></div>
+   <div class="card"><h3>Meus amigos (${S.friends.length})</h3>${list}</div>
+   <div class="card"><h3>Convidar amigos</h3>
+     <p class="small-note" style="margin-top:0">Envie seu link: a pessoa
+       cria a conta e já entra como seu amigo, ganhando
+       <b>+100 XP</b> de boas-vindas. Você ganha um <b>baú de
+       ${CHEST_XP} XP</b> por amigo novo, automaticamente.</p>
+     <button class="btn" onclick="shareInvite()">Convidar amigos pelo link</button>
+   </div>`;
 }
 
 
@@ -10346,9 +10354,9 @@ function authEscapeHtml(s){
     const me=session?myProfile(session):null;
     const entries=rankingEntries(me,cache.friends);
     if(!cache.friends.length){
-      return '<p class="small-note">Nenhum amigo online ainda. '
-        +'Compartilhe seu link de convite: quando a pessoa criar a conta '
-        +'por ele, ela aparece aqui automaticamente, com XP e ofensiva.</p>'
+      return '<p class="small-note">Nenhum amigo ainda. Busque por nome '
+        +'ou @usuário acima — ou convide pelo link no final desta tela: '
+        +'quando a pessoa criar a conta, ela aparece aqui com XP e ofensiva.</p>'
         +(me?'<div class="lib-item" style="cursor:default">'
           +'<span class="ic">🎻</span><span style="flex:1"><b>Você</b>'
           +'<span>'+(me.username?"@"+escHtml(me.username)+" · ":"")
@@ -10380,9 +10388,133 @@ function authEscapeHtml(s){
     if(count)count.textContent=String(cache.friends.length);
   }
 
+  /* ===== 1.1.1.10: seção de amigos reformulada =====
+     Ordem simples: 1) Adicionar amigo (busca por nome/@usuário)
+     2) Meus amigos (lista/ranking) 3) lista local antiga, se houver
+     4) Convidar amigos, somente no final. Sem código do baú na
+     interface: o baú de 1.000 XP é automático quando um amigo novo
+     entra pelo convite. */
+  let searchTimer=null,searchSeq=0,searchResults=[],searchTerm="",
+      searchStatus="";
+  function friendIds(){
+    const session=loadSession(); if(!session)return [];
+    const ids=[];
+    (cache.friendships||[]).forEach(function(f){
+      const other=f.inviter_id===session.user.id?f.invitee_id:f.inviter_id;
+      if(other&&other!==session.user.id&&!ids.includes(other))ids.push(other);
+    });
+    (cache.friends||[]).forEach(function(p){
+      if(p.user_id&&p.user_id!==session.user.id
+        &&!ids.includes(p.user_id))ids.push(p.user_id);
+    });
+    return ids;
+  }
+  function personRowHTML(e,actionHTML){
+    const initial=escHtml((e.name||"🎻").trim().charAt(0).toUpperCase()||"🎻");
+    const accent=/^#[0-9a-f]{6}$/i.test(e.accent||"")?e.accent:"var(--accent)";
+    return '<div class="lib-item" style="cursor:default">'
+      +'<span class="ic" style="background:'+accent+';color:#fff;'
+      +'border-radius:50%;width:38px;height:38px;display:flex;flex:none;'
+      +'align-items:center;justify-content:center;font-weight:900">'
+      +initial+'</span>'
+      +'<span style="flex:1;min-width:0"><b>'+escHtml(e.name)+'</b>'
+      +'<span>'+(e.username?"@"+escHtml(e.username)+" · ":"")
+      +e.xp+' XP · 🔥 '+e.streak+' '
+      +(e.streak===1?"dia":"dias")+' de ofensiva</span></span>'
+      +actionHTML+'</div>';
+  }
+  function paintSearch(){
+    const box=$("#friend-search-results"); if(!box)return;
+    const session=loadSession();
+    const entries=annotateSearchResults(searchResults,
+      session?session.user.id:null,friendIds());
+    let html="";
+    if(searchStatus)
+      html+='<p class="small-note">'+escHtml(searchStatus)+'</p>';
+    html+=entries.map(function(e){
+      const btn=e.isMe
+        ?'<button class="btn secondary small" style="width:auto;margin:0;padding:9px 13px" disabled>Você</button>'
+        :e.isFriend
+        ?'<button class="btn secondary small" style="width:auto;margin:0;padding:9px 13px" disabled>Já é seu amigo</button>'
+        :'<button class="btn small" style="width:auto;margin:0;padding:9px 15px" '
+          +'onclick="__ccAddFriend(\''+e.user_id+'\',this)">Adicionar</button>';
+      return personRowHTML(e,btn);
+    }).join("");
+    box.innerHTML=html;
+  }
+  function doFriendSearch(term){
+    const seq=++searchSeq;
+    searchTerm=term;
+    if(sanitizeFriendSearch(term).length<2){
+      searchResults=[]; searchStatus=term
+        ?"Digite pelo menos 2 letras do nome ou do @usuário.":"";
+      paintSearch(); return Promise.resolve(false);
+    }
+    return freshSession().then(function(session){
+      if(seq!==searchSeq)return false;
+      if(!session){
+        searchResults=[];
+        searchStatus="Entre na sua conta para buscar amigos.";
+        paintSearch(); return false;
+      }
+      searchStatus="Buscando…"; paintSearch();
+      return apiFetch(buildFriendsRequest("profilesSearch",CFG,session,
+        {term:term})).then(function(rows){
+          if(seq!==searchSeq)return false;
+          searchResults=Array.isArray(rows)?rows:[];
+          searchStatus=searchResults.length?""
+            :"Ninguém encontrado com esse nome ou @usuário. Confira a "
+            +"escrita — ou convide a pessoa pelo link no final desta tela.";
+          paintSearch(); return true;
+        });
+    }).catch(function(err){
+      if(seq!==searchSeq)return false;
+      searchResults=[];
+      searchStatus=err&&err.status===0
+        ?"Sem conexão — a busca de amigos precisa de internet."
+        :"Não foi possível buscar agora. Tente de novo em instantes.";
+      try{console.warn("[Classe Cello] busca de amigos falhou, status:",
+        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+      paintSearch(); return false;
+    });
+  }
+  window.__ccFriendSearchInput=function(el){
+    if(searchTimer)clearTimeout(searchTimer);
+    const term=el?el.value:"";
+    searchTimer=setTimeout(function(){
+      searchTimer=null; doFriendSearch(term);
+    },350);
+  };
+  /* Adicionar pela busca: friendships só aceita insert como invitee,
+     então inviter_id = amigo encontrado, invitee_id = eu — a mesma
+     semântica do convite aceito; a amizade aparece para os dois e o
+     baú automático de quem "convidou" segue valendo sem código. */
+  window.__ccAddFriend=function(friendId,btn){
+    if(btn)btn.disabled=true;
+    return freshSession().then(function(session){
+      if(!session){toast("Entre na sua conta para adicionar amigos.");return false;}
+      if(friendId===session.user.id)return false;
+      return publishProfile(true).then(function(){
+        return apiFetch(buildFriendsRequest("friendshipInsert",CFG,session,
+          {inviterId:friendId}));
+      }).then(function(){
+        toast("Amigo adicionado! 👥");
+        return loadFriends().then(function(){
+          paintSearch(); return true;});
+      });
+    }).catch(function(err){
+      if(btn)btn.disabled=false;
+      toast(err&&err.status===0
+        ?"Sem conexão — tente adicionar quando a internet voltar."
+        :"Não foi possível adicionar agora. Tente de novo.");
+      try{console.warn("[Classe Cello] adicionar amigo falhou, status:",
+        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+      return false;
+    });
+  };
+
   renderFriends=function(){
     refreshHeader();
-    const claimed=Object.keys((S.referral&&S.referral.claimed)||{});
     const local=dedupeLocalFriends(S.friends,cache.friends);
     const localList=local.length?local.map(function(x){
       const f=x.friend;
@@ -10395,28 +10527,19 @@ function authEscapeHtml(s){
     }).join(""):"";
     $("#view-friends").innerHTML=
      '<h2 style="margin:20px 0 4px">Amigos</h2>'
-     +'<p class="goal">Estudar junto mantém a ofensiva acesa. Envie seu '
-     +'link: a pessoa cria a conta no site e já entra como seu amigo, '
-     +'com XP e ofensiva visíveis aqui.</p>'
-     +'<div class="card"><div class="streak-hero">'
-     +'<div class="big-flame"><span class="flame">🔥</span></div>'
-     +'<div class="days">'+streakAlive()+' '
-     +(streakAlive()===1?"dia":"dias")+' de ofensiva</div>'
-     +'<p class="small-note" style="margin:0">'
-     +escHtml(S.profile.username?"@"+S.profile.username:(S.profile.name||"Você"))
-     +' · '+S.xp+' XP · '+doneCount()+'/'+LESSONS.length+' aulas</p>'
-     +weekDotsHTML()+'</div>'
-     +'<button class="btn" onclick="shareInvite()">Convidar amigos pelo link</button>'
-     +'<button class="btn secondary" onclick="copyInviteLink()">Copiar meu link de convite</button>'
-     +'<p class="small-note" style="text-align:center;margin-bottom:6px">Seu link de convite</p>'
-     +'<div class="code-box">'+escHtml(inviteLinkFor(myReferralCode()))+'</div>'
-     +'<p class="small-note" style="text-align:center;margin-bottom:6px">Seu código de indicação</p>'
-     +'<div class="code-box">'+myReferralCode()+'</div>'
-     +'<p class="small-note">Quem entrar pelo seu link ganha <b>+100 XP</b> '
-     +'de boas-vindas e você abre um <b>baú de '+CHEST_XP+' XP</b> por amigo, '
-     +'automaticamente, sem código de confirmação.'
-     +(claimed.length?" Baús já abertos: "+claimed.length+".":"")+'</p></div>'
-     +'<div class="card"><h3>Ranking entre amigos '
+     +'<p class="goal">Estudar junto mantém a ofensiva acesa: acompanhe '
+     +'o XP e a ofensiva 🔥 dos seus amigos.</p>'
+     /* 1) Adicionar amigo — busca por nome ou @usuário */
+     +'<div class="card"><h3>Adicionar amigo</h3>'
+     +'<div class="field" style="margin-top:0">'
+     +'<label>Buscar por nome ou @usuário</label>'
+     +'<input type="search" id="friend-search" autocomplete="off" '
+     +'placeholder="Ex.: Maria ou @maria.cello" '
+     +'value="'+escHtml(searchTerm)+'" '
+     +'oninput="__ccFriendSearchInput(this)"></div>'
+     +'<div id="friend-search-results"></div></div>'
+     /* 2) Meus amigos — lista/ranking */
+     +'<div class="card"><h3>Meus amigos '
      +'(<span id="online-friends-count">'+cache.friends.length+'</span>)</h3>'
      +'<div id="online-friends-list">'+rankingHTML()+'</div>'
      +'<p class="small-note" id="friends-status">'+escHtml(friendsStatus)+'</p>'
@@ -10424,27 +10547,21 @@ function authEscapeHtml(s){
      +'onclick="__ccFriendsRefresh(this)">Atualizar</button>'
      +'<p class="small-note">Privacidade: seus amigos veem apenas seu nome, '
      +'@usuário, XP e ofensiva. Seu progresso detalhado fica só na sua conta.</p></div>'
-     +'<div class="card"><h3>Recebi um convite</h3>'
-     +'<p class="small-note" style="margin-top:0">Alguém te indicou? Cole o código '
-     +'de indicação dele para virar amigo e ganhar +100 XP de boas-vindas.</p>'
-     +'<div class="field"><label>Código de indicação</label>'
-     +'<input type="text" id="invite-code" placeholder="CC-..."></div>'
-     +'<button class="btn" onclick="useInviteCode()">Usar código</button>'
-     +'<div id="invite-result"></div></div>'
-     +'<div class="card"><h3>Abrir meu baú de XP (código antigo)</h3>'
-     +'<p class="small-note" style="margin-top:0">Convites pelo link abrem o baú '
-     +'sozinhos. Este campo é só para códigos de confirmação antigos.</p>'
-     +'<div class="field"><label>Código de confirmação</label>'
-     +'<input type="text" id="chest-code" placeholder="OK-..."></div>'
-     +'<button class="btn gold" onclick="claimChest()">Abrir baú de '
-     +CHEST_XP+' XP</button><div id="chest-result"></div></div>'
-     +'<div class="card"><h3>Adicionar amigo (lista local)</h3>'
-     +'<div class="field"><label>Nome do amigo</label>'
-     +'<input type="text" id="friend-name" placeholder="Ex.: Maria"></div>'
-     +'<div class="field"><label>@usuário dele no app</label>'
-     +'<input type="text" id="friend-user" placeholder="Ex.: maria.cello"></div>'
-     +'<button class="btn gold" onclick="addFriend()">Adicionar à minha lista</button></div>'
-     +(localList?'<h3 style="margin:20px 0 6px">Amigos da lista local</h3>'+localList:"");
+     /* amigos locais antigos, discretos, sem duplicar os online */
+     +(localList?'<div class="card"><h3>Amigos da lista local</h3>'
+       +localList+'</div>':"")
+     /* 3) Convidar amigos — somente no final */
+     +'<div class="card"><h3>Convidar amigos</h3>'
+     +'<p class="small-note" style="margin-top:0">Envie seu link: a pessoa '
+     +'cria a conta no site e já entra como seu amigo, ganhando '
+     +'<b>+100 XP</b> de boas-vindas. Você ganha um <b>baú de '
+     +CHEST_XP+' XP</b> por amigo novo, automaticamente.</p>'
+     +'<button class="btn" onclick="shareInvite()">Convidar amigos pelo link</button>'
+     +'<button class="btn secondary" onclick="copyInviteLink()">Copiar meu link de convite</button>'
+     +'<p class="small-note" style="text-align:center;margin-bottom:6px">Seu link de convite</p>'
+     +'<div class="code-box">'+escHtml(inviteLinkFor(myReferralCode()))+'</div>'
+     +'</div>';
+    paintSearch();
     publishProfile(false);
     loadFriends();
   };
