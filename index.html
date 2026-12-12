@@ -1189,6 +1189,298 @@ body.auth-gated #support-fab{visibility:hidden}
   sp.addEventListener("click",close);
   setTimeout(close, still ? 900 : 2400);
 })();
+
+/* ===================== 1.1.1.3: sincronização de progresso na conta =====================
+   O progresso (objeto S) vive no aparelho E na conta (Supabase, tabela
+   user_progress, uma linha por usuário com RLS). Ao logar/abrir logado,
+   baixa o da nuvem, MESCLA sem perder nada de nenhum lado e devolve o
+   mesclado; depois, cada save() agenda envio debounced. Offline nunca
+   trava: tenta de novo ao voltar a conexão e na próxima abertura.
+   Regras de mescla (conservadoras):
+   - lições feitas/dispensadas, seções, troféus, XP por lição, quiz, gate,
+     favoritos: UNIÃO (feito em qualquer aparelho = feito)
+   - placares/exames: melhor resultado; tentativas: maior contagem
+   - XP (saldo): MAIOR saldo entre os lados — troféu trocado num aparelho
+     nunca é debitado de novo no outro, e nenhum XP some na mescla
+   - ofensiva: dias em união, contagem recalculada/maior coerente
+   - perfil e preferências: vale o lado modificado mais recentemente
+     (S._modifiedAt local vs updated_at da nuvem), preenchendo vazios
+   - nuvem vazia/ausente nunca apaga o local; local vazio adota a nuvem */
+/*sync-pure-start*/
+function syncClone(o){try{return JSON.parse(JSON.stringify(o==null?null:o));}catch(e){return null;}}
+function syncIsObj(o){return !!o&&typeof o==="object"&&!Array.isArray(o);}
+function syncUnionMap(a,b){
+  const out={};
+  [a,b].forEach(function(m){if(syncIsObj(m))Object.keys(m).forEach(function(k){
+    if(m[k]!==undefined&&m[k]!==null&&m[k]!==false)out[k]=syncClone(m[k]);});});
+  return out;
+}
+function syncUnionEarliest(a,b){ /* datas ISO/texto: fica a mais antiga */
+  const out=syncUnionMap(a,b);
+  [a,b].forEach(function(m){if(syncIsObj(m))Object.keys(m).forEach(function(k){
+    if(out[k]&&m[k]&&String(m[k])<String(out[k]))out[k]=m[k];});});
+  return out;
+}
+function syncMaxMap(a,b){
+  const out={};
+  [a,b].forEach(function(m){if(syncIsObj(m))Object.keys(m).forEach(function(k){
+    const v=Number(m[k]); if(isFinite(v))out[k]=Math.max(out[k]||0,v);});});
+  return out;
+}
+function syncNestedUnion(a,b){ /* {i:{parte:valor}}: união interna, valor mais antigo */
+  const out={};
+  [a,b].forEach(function(m){if(syncIsObj(m))Object.keys(m).forEach(function(k){
+    if(syncIsObj(m[k]))out[k]=syncUnionEarliest(out[k]||{},m[k]);
+    else if(m[k])out[k]=syncClone(m[k]);});});
+  return out;
+}
+function syncNestedMax(a,b){ /* {i:{parte:número}}: máximo interno */
+  const out={};
+  [a,b].forEach(function(m){if(syncIsObj(m))Object.keys(m).forEach(function(k){
+    if(syncIsObj(m[k])){out[k]=out[k]||{};
+      Object.keys(m[k]).forEach(function(j){
+        const v=Number(m[k][j]);
+        if(isFinite(v))out[k][j]=Math.max(out[k][j]||0,v);
+        else if(m[k][j])out[k][j]=syncClone(m[k][j]);});}
+    else if(m[k])out[k]=syncClone(m[k]);});});
+  return out;
+}
+function syncStreak(a,b){
+  a=syncIsObj(a)?a:{}; b=syncIsObj(b)?b:{};
+  const days={};
+  [a.days,b.days].forEach(function(arr){if(Array.isArray(arr))
+    arr.forEach(function(d){if(d)days[d]=1;});});
+  const sorted=Object.keys(days).sort();
+  const last=sorted.length?sorted[sorted.length-1]:"";
+  /* contagem: dias consecutivos terminando no último dia registrado */
+  let run=0;
+  if(last){const set=days; let d=new Date(last+"T12:00:00");
+    while(set[d.toISOString().slice(0,10)]){run++; d=new Date(d.getTime()-864e5);}}
+  const newer=(String(b.last||"")>String(a.last||""))?b:a;
+  return {count:Math.max(run,a.count||0,b.count||0),last:last||newer.last||"",
+    days:sorted,freezes:Math.max(a.freezes||0,b.freezes||0),
+    freezeMonth:newer.freezeMonth||a.freezeMonth||b.freezeMonth||""};
+}
+function syncMergeProgress(local,cloud,cloudUpdatedAt){
+  local=syncIsObj(local)?local:{};
+  if(!syncIsObj(cloud)||!Object.keys(cloud).length){
+    const only=syncClone(local); only.activated=true; return only;}
+  const localTs=Number(local._modifiedAt)||0;
+  const cloudTs=cloudUpdatedAt?Date.parse(cloudUpdatedAt)||0:(Number(cloud._modifiedAt)||0);
+  const newer=cloudTs>localTs?cloud:local;
+  const older=newer===cloud?local:cloud;
+  /* base: lado mais recente (perfil/preferências/escalares) */
+  const out=Object.assign({},syncClone(older),syncClone(newer));
+  /* uniões e máximos: progresso nunca regride */
+  out.done=syncUnionMap(local.done,cloud.done);
+  out.sectionsDone=syncUnionEarliest(local.sectionsDone,cloud.sectionsDone);
+  out.trophies=syncUnionEarliest(local.trophies,cloud.trophies);
+  out.lessonXp=syncNestedUnion(local.lessonXp,cloud.lessonXp);
+  out.quizState=syncNestedUnion(local.quizState,cloud.quizState);
+  out.gate416=syncNestedMax(local.gate416,cloud.gate416);
+  out.pass=syncNestedMax(local.pass,cloud.pass);
+  out.scores=syncMaxMap(local.scores,cloud.scores);
+  out.bookPages=Object.assign({},syncClone(older.bookPages||{}),syncClone(newer.bookPages||{}));
+  /* exames: tentativas e melhor placar pelo máximo, aprovação em união */
+  out.exams={};
+  [local.exams,cloud.exams].forEach(function(m){if(syncIsObj(m))
+    Object.keys(m).forEach(function(k){const e=syncIsObj(m[k])?m[k]:{};
+      const cur=out.exams[k]||{};
+      out.exams[k]=Object.assign({},cur,syncClone(e),{
+        attempts:Math.max(cur.attempts||0,e.attempts||0),
+        best:Math.max(cur.best||0,e.best||0),
+        approved:!!(cur.approved||e.approved)});});});
+  /* revisões: fica a de vencimento mais tardio, com o melhor placar */
+  out.review={};
+  [local.review,cloud.review].forEach(function(m){if(syncIsObj(m))
+    Object.keys(m).forEach(function(k){const e=syncIsObj(m[k])?m[k]:{};
+      const cur=out.review[k];
+      if(!cur||String(e.due||"")>=String(cur.due||""))
+        out.review[k]={due:e.due||(cur&&cur.due)||"",
+          acc:Math.max((cur&&cur.acc)||0,e.acc||0)};});});
+  /* hinário/favoritos */
+  const lc=syncIsObj(local.ccb)?local.ccb:{}, cc=syncIsObj(cloud.ccb)?cloud.ccb:{};
+  out.ccb={fav:syncUnionMap(lc.fav,cc.fav),done:syncUnionMap(lc.done,cc.done),
+    titles:Object.assign({},syncClone(older.ccb&&older.ccb.titles||{}),
+      syncClone(newer.ccb&&newer.ccb.titles||{}))};
+  /* amigos: união por id/@/nome */
+  const seen={},friends=[];
+  [local.friends,cloud.friends].forEach(function(arr){if(Array.isArray(arr))
+    arr.forEach(function(f){if(!f)return;
+      const key=String(f.id||f.username||f.name||JSON.stringify(f)).toLowerCase();
+      if(!seen[key]){seen[key]=1;friends.push(syncClone(f));}});});
+  out.friends=friends;
+  /* convites */
+  const lr=syncIsObj(local.referral)?local.referral:{},
+        cr=syncIsObj(cloud.referral)?cloud.referral:{};
+  out.referral={claimed:syncUnionMap(lr.claimed,cr.claimed),
+    welcomed:!!(lr.welcomed||cr.welcomed)};
+  if(newer.referralId||older.referralId)
+    out.referralId=newer.referralId||older.referralId;
+  /* troféus de módulo já celebrados: união (array ou objeto) */
+  const celeb={};
+  [local.moduleTrophiesCelebrated,cloud.moduleTrophiesCelebrated].forEach(function(v){
+    if(Array.isArray(v))v.forEach(function(x){celeb[x]=1;});
+    else if(syncIsObj(v))Object.keys(v).forEach(function(k){if(v[k])celeb[k]=1;});});
+  out.moduleTrophiesCelebrated=Object.keys(celeb).map(function(k){
+    const n=Number(k); return isFinite(n)&&String(n)===k?n:k;});
+  /* XP: maior saldo — nunca perde XP, troféu nunca é debitado 2x */
+  out.xp=Math.max(Number(local.xp)||0,Number(cloud.xp)||0);
+  out.streak=syncStreak(local.streak,cloud.streak);
+  /* flags de progresso/conquista: união (OR) */
+  ["onboarded","placementDone","collectionCelebrated","unlockAll","premium",
+   "seen21","seen22","seen30","seen31","seenPracticeCard","seenWelcome37",
+   "skipped0","skippedVol1","mig45","mig48","mig49","mig410","mig415",
+   "mig416","v3migrated"].forEach(function(k){out[k]=!!(local[k]||cloud[k]);});
+  if(!out.placementResult)out.placementResult=syncClone(older.placementResult||null);
+  if(out.placementResult===null)delete out.placementResult;
+  const ri=[local.resumeIdx,cloud.resumeIdx].filter(function(v){
+    return Number.isInteger(v);});
+  out.resumeIdx=ri.length?Math.max.apply(null,ri):null;
+  /* perfil: mais recente, preenchendo campos vazios com o outro lado */
+  out.profile=Object.assign({},syncClone(older.profile||{}),syncClone(newer.profile||{}));
+  ["name","username","photo","google"].forEach(function(k){
+    if(!out.profile[k])out.profile[k]=(older.profile||{})[k]||"";});
+  out.activated=true;
+  out._modifiedAt=Math.max(localTs,cloudTs);
+  return out;
+}
+function buildSyncRequest(kind,cfg,session,data){
+  cfg=cfg||{}; session=session||{};
+  const base=authBaseUrl(cfg.url);
+  const headers={"apikey":cfg.key||"",
+    "Authorization":"Bearer "+(session.access_token||cfg.key||""),
+    "Content-Type":"application/json"};
+  if(kind==="pull")
+    return {url:base+"/rest/v1/user_progress?user_id=eq."
+      +encodeURIComponent(session.user&&session.user.id||"")
+      +"&select=data,updated_at",method:"GET",headers:headers,body:null};
+  headers["Prefer"]="resolution=merge-duplicates,return=minimal";
+  return {url:base+"/rest/v1/user_progress",method:"POST",headers:headers,
+    body:[{user_id:session.user&&session.user.id,data:data,
+      updated_at:new Date().toISOString()}]};
+}
+/*sync-pure-end*/
+
+(function(){
+  if(!authConfigured())return;
+  const SYNC_CFG={url:SUPABASE_URL,key:SUPABASE_ANON_KEY};
+  const LAST_KEY="cc-sync-last";
+  let syncBusy=false,syncQueued=false,syncTimer=null,syncState="idle";
+  if(typeof S._modifiedAt!=="number")S._modifiedAt=0;
+
+  function loadSession(){
+    try{const raw=localStorage.getItem(AUTH_SESSION_KEY);
+      return raw?JSON.parse(raw):null;}catch(e){return null;}
+  }
+  function lastSyncAt(){
+    try{return Number(localStorage.getItem(LAST_KEY))||0;}catch(e){return 0;}
+  }
+  window.__ccSyncStatusText=function(){
+    if(syncState==="syncing")return "Sincronizando progresso…";
+    if(syncState==="offline")
+      return "Sem conexão — seu progresso sincroniza quando a internet voltar.";
+    const t=lastSyncAt();
+    if(t)return "Progresso sincronizado ✓ · "+new Date(t).toLocaleString("pt-BR",
+      {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    return "Seu progresso é salvo na sua conta e aparece em qualquer aparelho.";
+  };
+  function paintSyncStatus(){
+    const el=document.getElementById("sync-status");
+    if(el)el.textContent=window.__ccSyncStatusText();
+  }
+  function setSyncState(st){syncState=st;paintSyncStatus();}
+
+  /* token válido antes de chamar a API (refresh existente) */
+  function freshSession(){
+    const s=loadSession();
+    if(!s||!s.access_token||!(s.user&&s.user.id))return Promise.resolve(null);
+    if(!authSessionExpired(s))return Promise.resolve(s);
+    if(!s.refresh_token)return Promise.resolve(null);
+    const req=buildAuthRequest("refresh",SYNC_CFG,{refreshToken:s.refresh_token});
+    return fetch(req.url,{method:req.method,headers:req.headers,
+      body:JSON.stringify(req.body)}).then(function(res){
+        return res.text().then(function(text){
+          let json=null; try{json=text?JSON.parse(text):null;}catch(e){}
+          if(!res.ok)throw {status:res.status};
+          const fresh=parseAuthSession(json);
+          if(fresh){if(!fresh.user.email&&s.user)fresh.user=s.user;
+            try{localStorage.setItem(AUTH_SESSION_KEY,JSON.stringify(fresh));}catch(e){}
+            return fresh;}
+          return null;});
+      });
+  }
+  function syncFetch(req){
+    const opts={method:req.method,headers:req.headers};
+    if(req.body)opts.body=JSON.stringify(req.body);
+    return fetch(req.url,opts).then(function(res){
+      return res.text().then(function(text){
+        let json=null; try{json=text?JSON.parse(text):null;}catch(e){}
+        if(!res.ok)throw {status:res.status,payload:json};
+        return json;});
+    },function(){throw {status:0,payload:null};});
+  }
+  function applyMerged(merged){
+    S=merged;
+    try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+    try{applyTheme();}catch(e){}
+    try{refreshHeader();}catch(e){}
+    const v=document.querySelector(".view.active");
+    const view=v?v.id.replace("view-",""):"";
+    try{
+      if(view==="path")renderPath();
+      else if(view==="library")renderLibrary();
+      else if(view==="friends")renderFriends();
+      else if(view==="progress")renderProgress();
+    }catch(e){}
+  }
+  /* baixa, mescla sem perder nada e devolve o mesclado à nuvem */
+  function syncNow(){
+    if(syncBusy){syncQueued=true;return Promise.resolve(false);}
+    syncBusy=true; setSyncState("syncing");
+    return freshSession().then(function(session){
+      if(!session){syncBusy=false;setSyncState("idle");return false;}
+      return syncFetch(buildSyncRequest("pull",SYNC_CFG,session))
+        .then(function(rows){
+          const row=Array.isArray(rows)&&rows.length?rows[0]:null;
+          const merged=syncMergeProgress(S,row?row.data:null,
+            row?row.updated_at:null);
+          applyMerged(merged);
+          return syncFetch(buildSyncRequest("push",SYNC_CFG,session,merged));
+        }).then(function(){
+          try{localStorage.setItem(LAST_KEY,String(Date.now()));}catch(e){}
+          syncBusy=false; setSyncState("idle");
+          if(syncQueued){syncQueued=false;return syncNow();}
+          return true;
+        });
+    }).catch(function(err){
+      syncBusy=false;
+      /* rede fora/servidor: silencioso, tenta de novo depois;
+         sessão inválida de verdade: o portão de login cuida */
+      setSyncState(err&&err.status===0?"offline":"idle");
+      return false;
+    });
+  }
+  function scheduleSync(){
+    if(!loadSession())return;
+    if(syncTimer)clearTimeout(syncTimer);
+    syncTimer=setTimeout(function(){syncTimer=null;syncNow();},4000);
+  }
+  /* todo save() carimba a modificação e agenda o envio (debounced) */
+  const _saveOrigSync=save;
+  save=function(){
+    S._modifiedAt=Date.now();
+    _saveOrigSync();
+    scheduleSync();
+  };
+  window.__ccSyncNow=syncNow;
+  window.__ccSync={merge:syncMergeProgress,buildRequest:buildSyncRequest,
+    now:syncNow,schedule:scheduleSync};
+  window.addEventListener("online",function(){syncNow();});
+  /* abrir já logado: sincroniza (login novo chama __ccSyncNow no authSuccess) */
+  if(loadSession())setTimeout(syncNow,600);
+})();
+
 </script>
 
 <div id="app">
@@ -2063,7 +2355,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.2 · funciona 100% offline · progresso salvo no aparelho</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.3 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2360,7 +2652,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.2 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.3 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2464,7 +2756,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.2</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.3</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4017,7 +4309,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.2 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.3 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -9107,7 +9399,7 @@ function authEscapeHtml(s){
       signup:"Criar sua conta gratuita",recover:"Recuperar senha"};
     const subtitles={
       login:"Entre com sua conta para usar o Classe Cello — pelo Google ou com e-mail e senha.",
-      signup:"Crie sua conta gratuita para usar o Classe Cello, buscar amigos e, em breve, sincronizar seu progresso entre aparelhos.",
+      signup:"Crie sua conta gratuita para usar o Classe Cello, buscar amigos e sincronizar seu progresso entre aparelhos.",
       recover:"Digite o e-mail da sua conta e enviaremos um link para criar uma nova senha."};
     let fields="";
     if(authMode==="signup")
@@ -9235,6 +9527,7 @@ function authEscapeHtml(s){
     setAuthGateChrome(false);
     closeModal();
     toast("Bem-vindo(a)"+(user.name?", "+user.name.split(" ")[0]:"")+"! Conta conectada ✓");
+    if(window.__ccSyncNow)window.__ccSyncNow(); /* sincroniza progresso da conta */
     if($("#view-progress")&&$("#view-progress").classList.contains("active"))renderProgress();
     else if(S.activated&&!S.onboarded)showOnboarding();
   }
@@ -9333,9 +9626,11 @@ function authEscapeHtml(s){
         ? '<p class="small-note" style="margin-top:0">Conectado como '
           +'<b>'+authEscapeHtml(user.name||user.email)+'</b>'
           +(user.name&&user.email?'<br>'+authEscapeHtml(user.email):"")
+          +'</p><p class="small-note" id="sync-status" style="margin-top:0">'
+          +(window.__ccSyncStatusText?window.__ccSyncStatusText():"")
           +'</p><button class="btn secondary" onclick="authLogout()">Sair da conta</button>'
         : '<p class="small-note" style="margin-top:0">Entre com Google ou '
-          +'e-mail para usar o Classe Cello, buscar amigos e, em breve, '
+          +'e-mail para usar o Classe Cello, buscar amigos e '
           +'sincronizar seu progresso entre aparelhos.</p>'
           +'<button class="btn" onclick="showLogin()">Entrar ou criar conta</button>')
       +'</div>';
