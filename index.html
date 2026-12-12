@@ -6,7 +6,7 @@
 <title>Classe Cello — Método Dotzauer, Vol. 1 e 2</title>
 <meta name="theme-color" content="#04101f">
 <script>
-/* 1.1.1.7: tema padrao Azul Profundo desde a abertura (sem flash).
+/* 1.1.1.8: tema padrao Azul Profundo desde a abertura (sem flash).
    Escolha explicita salva e respeitada; automatico herdado/invalido
    (nunca escolheu) abre em Azul Profundo. */
 (function(){try{
@@ -819,7 +819,7 @@ body.has-ads{padding-bottom:56px}
 body.has-ads #premium-fab{bottom:184px}
 
 /* ===== abertura Azul Profundo, somente letras brancas ===== */
-/* 1.1.1.7: splash no gradiente Azul Profundo (tema padrao), letras brancas */
+/* 1.1.1.8: splash no gradiente Azul Profundo (tema padrao), letras brancas */
 #splash{position:fixed;inset:0;z-index:999;overflow:hidden;cursor:pointer;color:#ffffff;
   background:radial-gradient(760px 480px at 50% 38%,rgba(62,166,216,.30),transparent 65%),
              linear-gradient(160deg,#0b2f5c 0%,#04101f 58%,#000000 100%);
@@ -1297,7 +1297,7 @@ body.reduce-motion .grad-swatch{transition:none}
      (S._modifiedAt local vs updated_at da nuvem), preenchendo vazios
    - nuvem vazia/ausente nunca apaga o local; local vazio adota a nuvem */
 /*sync-pure-start*/
-/* 1.1.1.7: tema padrao = Azul Profundo. Regra: escolha EXPLICITA
+/* 1.1.1.8: tema padrao = Azul Profundo. Regra: escolha EXPLICITA
    (S.themeChosen, gravado ao tocar num tema) sempre vence, inclusive
    "Automatico" escolhido. Estados antigos sem a flag: tema diferente
    de "auto" so existia por escolha do usuario (o padrao herdado era
@@ -1426,7 +1426,10 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   const lr=syncIsObj(local.referral)?local.referral:{},
         cr=syncIsObj(cloud.referral)?cloud.referral:{};
   out.referral={claimed:syncUnionMap(lr.claimed,cr.claimed),
-    welcomed:!!(lr.welcomed||cr.welcomed)};
+    welcomed:!!(lr.welcomed||cr.welcomed),
+    onlineClaimed:syncUnionMap(lr.onlineClaimed,cr.onlineClaimed),
+    onlineInviter:lr.onlineInviter||cr.onlineInviter||undefined};
+  if(!out.referral.onlineInviter)delete out.referral.onlineInviter;
   if(newer.referralId||older.referralId)
     out.referralId=newer.referralId||older.referralId;
   /* troféus de módulo já celebrados: união (array ou objeto) */
@@ -1477,6 +1480,109 @@ function buildSyncRequest(kind,cfg,session,data){
   return {url:base+"/rest/v1/user_progress",method:"POST",headers:headers,
     body:[{user_id:session.user&&session.user.id,data:data,
       updated_at:new Date().toISOString()}]};
+}
+/* ===== 1.1.1.8: convites online + amigos (funções puras) ===== */
+const CC_SITE_URL="https://reischter.github.io/classe-cello/";
+function normalizeInviteCode(raw){
+  const m=String(raw||"").trim().match(/CC-([a-z0-9.]+)-([A-Za-z0-9]{6})/i);
+  if(!m)return null;
+  return "CC-"+m[1].toLowerCase()+"-"+m[2].toUpperCase();
+}
+function parseInviteParam(search){
+  const s=String(search||"");
+  let raw=null;
+  try{ raw=new URLSearchParams(s.charAt(0)==="?"?s:"?"+s).get("convite"); }
+  catch(e){ const m=s.match(/[?&]convite=([^&#]+)/); raw=m?decodeURIComponent(m[1]):null; }
+  return normalizeInviteCode(raw);
+}
+function inviteLinkFor(code){
+  return CC_SITE_URL+"?convite="+encodeURIComponent(normalizeInviteCode(code)||String(code||""));
+}
+function buildFriendsRequest(kind,cfg,session,args){
+  cfg=cfg||{}; session=session||{}; args=args||{};
+  const base=authBaseUrl(cfg.url);
+  const headers={"apikey":cfg.key||"",
+    "Authorization":"Bearer "+(session.access_token||cfg.key||""),
+    "Content-Type":"application/json"};
+  const me=encodeURIComponent(session.user&&session.user.id||"");
+  if(kind==="profileUpsert"){
+    headers["Prefer"]="resolution=merge-duplicates,return=minimal";
+    return {url:base+"/rest/v1/profiles",method:"POST",headers:headers,
+      body:[args.profile]};
+  }
+  if(kind==="profileByCode")
+    return {url:base+"/rest/v1/profiles?invite_code=eq."
+      +encodeURIComponent(args.code||"")
+      +"&select=user_id,name,username,invite_code,xp,streak,accent,updated_at",
+      method:"GET",headers:headers,body:null};
+  if(kind==="friendshipsMine")
+    return {url:base+"/rest/v1/friendships?or=(inviter_id.eq."+me
+      +",invitee_id.eq."+me+")&select=inviter_id,invitee_id,created_at",
+      method:"GET",headers:headers,body:null};
+  if(kind==="profilesByIds"){
+    const ids=(args.ids||[]).map(function(id){return encodeURIComponent(id);}).join(",");
+    return {url:base+"/rest/v1/profiles?user_id=in.("+ids+")"
+      +"&select=user_id,name,username,invite_code,xp,streak,accent,updated_at",
+      method:"GET",headers:headers,body:null};
+  }
+  if(kind==="friendshipInsert"){
+    headers["Prefer"]="resolution=ignore-duplicates,return=minimal";
+    return {url:base+"/rest/v1/friendships",method:"POST",headers:headers,
+      body:[{inviter_id:args.inviterId,invitee_id:session.user&&session.user.id}]};
+  }
+  return null;
+}
+function rankingEntries(me,friendProfiles){
+  const seen={},out=[];
+  [me].concat(friendProfiles||[]).forEach(function(p){
+    if(!p||!p.user_id||seen[p.user_id])return;
+    seen[p.user_id]=1;
+    out.push({user_id:p.user_id,name:p.name||"Aluno(a) de violoncelo",
+      username:p.username||"",xp:Number(p.xp)||0,streak:Number(p.streak)||0,
+      accent:p.accent||"",isMe:!!(me&&p.user_id===me.user_id)});
+  });
+  out.sort(function(a,b){
+    return (b.xp-a.xp)||(b.streak-a.streak)
+      ||String(a.name).localeCompare(String(b.name),"pt-BR");});
+  return out;
+}
+function dedupeLocalFriends(localFriends,onlineProfiles){
+  const users={},names={};
+  (onlineProfiles||[]).forEach(function(p){
+    if(p.username)users[String(p.username).toLowerCase()]=1;
+    if(p.name)names[String(p.name).trim().toLowerCase()]=1;
+  });
+  return (localFriends||[]).map(function(f,k){return {friend:f,index:k};})
+    .filter(function(x){
+      const u=String(x.friend.username||"").replace(/^@/,"").toLowerCase();
+      const n=String(x.friend.name||"").trim().toLowerCase();
+      return !(u&&users[u])&&!(n&&names[n]);
+    });
+}
+function pendingChestInvitees(friendships,myId,claimedMap){
+  const claimed=claimedMap||{},seen={},out=[];
+  (friendships||[]).forEach(function(f){
+    if(f&&f.inviter_id===myId&&f.invitee_id&&f.invitee_id!==myId
+      &&!claimed[f.invitee_id]&&!seen[f.invitee_id]){
+      seen[f.invitee_id]=1; out.push(f.invitee_id);
+    }});
+  return out;
+}
+function welcomeGrant(referral){
+  const r=Object.assign({claimed:{},welcomed:false},referral||{});
+  if(r.welcomed)return {grant:0,referral:r};
+  r.welcomed=true;
+  return {grant:100,referral:r};
+}
+function publicProfilePayload(state,session,code,streak,accentHexValue){
+  const p=(state&&state.profile)||{};
+  return {user_id:session&&session.user&&session.user.id,
+    name:(p.name||"Aluno(a) de violoncelo").slice(0,80),
+    username:p.username?String(p.username).replace(/^@/,"").slice(0,40):null,
+    invite_code:code,xp:Math.max(0,Number(state&&state.xp)||0),
+    streak:Math.max(0,Number(streak)||0),
+    accent:accentHexValue||"#3ea6d8",
+    updated_at:new Date().toISOString()};
 }
 /*sync-pure-end*/
 
@@ -1887,7 +1993,7 @@ try{const raw=localStorage.getItem(KEY);
     if(!old.mig48){if(!old.accent||old.accent==="coral")S.accent="azul";S.mig48=true;}
     if(!old.mig49){if(S.accent==="coral")S.accent="azul";S.mig49=true;}
     if(!old.mig410){S.mig410=true;}
-    /* 1.1.1.7: sem escolha explicita -> Azul Profundo (info do estado
+    /* 1.1.1.8: sem escolha explicita -> Azul Profundo (info do estado
        salvo, pois o padrao de S ja traz themeChosen=false) */
     const _ti=themePrefInfo(old); S.theme=_ti.theme; S.themeChosen=_ti.explicit;
     S.fontScale=old.fontScale||1; S.reduceMotion=!!old.reduceMotion;
@@ -2357,7 +2463,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2655,7 +2761,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2759,7 +2865,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.7</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.8</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4304,8 +4410,9 @@ function renderProgress(){
    ${pixHTML()}
    <div class="card" style="border:1.5px solid var(--accent)">
      <h3>Convidar amigos</h3>
-     <p class="small-note" style="margin-top:0">O convite leva o link do app e seu
-       código de indicação. Amigo que entrar te rende um baú de 1.000 XP.</p>
+     <p class="small-note" style="margin-top:0">O convite leva seu link do site:
+       a pessoa cria a conta e já entra como seu amigo, com XP e ofensiva
+       visíveis na aba Amigos. Cada amigo te rende um baú de 1.000 XP.</p>
      <button class="btn" onclick="shareInvite()">Convidar amigos</button>
    </div>
    ${menuSection("Meu perfil",profileBody,true)}
@@ -4315,7 +4422,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.8 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -9741,7 +9848,7 @@ function authEscapeHtml(s){
     parseOAuthFragment:parseOAuthFragment};
 })();
 
-/* ===== 1.1.1.7: sincronização de progresso na conta =====
+/* ===== 1.1.1.8: sincronização de progresso na conta =====
    Inicializa DEPOIS de S, save() e da seção de auth (SUPABASE_URL,
    authConfigured, AUTH_SESSION_KEY...). Antes ficava no primeiro
    <script>, antes dessas definições: ReferenceError matava o bloco
@@ -9838,6 +9945,8 @@ function authEscapeHtml(s){
         }).then(function(){
           try{localStorage.setItem(LAST_KEY,String(Date.now()));}catch(e){}
           syncBusy=false; setSyncState("idle");
+          /* 1.1.1.8: perfil público/amigos acompanham cada sincronização */
+          if(window.__ccFriendsAfterSync)window.__ccFriendsAfterSync();
           if(syncQueued){syncQueued=false;return syncNow();}
           return true;
         });
@@ -9864,6 +9973,7 @@ function authEscapeHtml(s){
     scheduleSync();
   };
   window.__ccSyncNow=syncNow;
+  window.__ccFreshSession=freshSession;
   /* botão "Sincronizar agora" (Configurações → Conta): força e mostra o resultado */
   window.__ccSyncManual=function(btn){
     if(btn)btn.disabled=true;
@@ -9881,6 +9991,382 @@ function authEscapeHtml(s){
   if(loadSession())setTimeout(syncNow,600);
 })();
 
+
+
+/* ===== 1.1.1.8: convites online + lista de amigos com XP/ofensiva =====
+   Inicializa DEPOIS de auth, S, save(), sincronização e renderFriends
+   (lição da 1.1.1.6: nada aqui pode rodar antes das definições).
+   Fluxo: link ?convite=CÓDIGO -> site -> cadastro/login -> friendship
+   criada -> amigo aparece na lista dos dois, com XP e ofensiva do
+   perfil público (profiles). Quem convidou ganha o baú de 1.000 XP
+   uma vez por amigo; quem entrou ganha +100 XP de boas-vindas uma vez. */
+(function(){
+  if(!authConfigured())return;
+  const CFG={url:SUPABASE_URL,key:SUPABASE_ANON_KEY};
+  const PENDING_KEY="cc-pending-invite";
+  const CACHE_KEY="cc-friends-cache";
+  let cache={at:0,friends:[],friendships:[]};
+  try{const raw=localStorage.getItem(CACHE_KEY);
+    if(raw)cache=Object.assign(cache,JSON.parse(raw));}catch(e){}
+  let friendsStatus="",busy=false,lastProfileHash="";
+
+  function escHtml(s){return String(s==null?"":s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+  function loadSession(){
+    try{const raw=localStorage.getItem(AUTH_SESSION_KEY);
+      return raw?JSON.parse(raw):null;}catch(e){return null;}
+  }
+  function freshSession(){
+    if(window.__ccFreshSession)return window.__ccFreshSession();
+    const s=loadSession();
+    if(!s||!s.access_token||!(s.user&&s.user.id))return Promise.resolve(null);
+    return Promise.resolve(s);
+  }
+  function apiFetch(req){
+    const opts={method:req.method,headers:req.headers};
+    if(req.body)opts.body=JSON.stringify(req.body);
+    return fetch(req.url,opts).then(function(res){
+      return res.text().then(function(text){
+        let json=null; try{json=text?JSON.parse(text):null;}catch(e){}
+        if(!res.ok)throw {status:res.status,payload:json};
+        return json;});
+    },function(){throw {status:0,payload:null};});
+  }
+  function myProfile(session){
+    return publicProfilePayload(S,session,myReferralCode(),streakAlive(),
+      (typeof accentHex==="function")?accentHex():"#3ea6d8");
+  }
+  function publishProfile(force){
+    return freshSession().then(function(session){
+      if(!session)return false;
+      const profile=myProfile(session);
+      const hash=JSON.stringify([profile.name,profile.username,
+        profile.invite_code,profile.xp,profile.streak,profile.accent]);
+      if(!force&&hash===lastProfileHash)return true;
+      return apiFetch(buildFriendsRequest("profileUpsert",CFG,session,
+        {profile:profile})).then(function(){
+          lastProfileHash=hash; return true;});
+    }).catch(function(err){
+      try{console.warn("[Classe Cello] perfil público falhou, status:",
+        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+      return false;
+    });
+  }
+  function saveCache(){
+    try{localStorage.setItem(CACHE_KEY,JSON.stringify(cache));}catch(e){}
+  }
+  function celebrateModal(title,bodyHtml){
+    const root=$("#modal-root"); if(!root){toast(title);return;}
+    root.innerHTML='<div class="modal-bg" onclick="closeModal()">'
+      +'<div class="modal" onclick="event.stopPropagation()">'
+      +'<div class="celebrate"><div class="big">🎻</div>'
+      +'<h2>'+escHtml(title)+'</h2>'+bodyHtml
+      +'<button class="btn" style="margin-top:14px;width:100%" '
+      +'onclick="closeModal()">Continuar estudando</button>'
+      +'</div></div></div>';
+  }
+  function grantChests(session,friendships,profiles){
+    S.referral=S.referral||{claimed:{},welcomed:false};
+    S.referral.onlineClaimed=S.referral.onlineClaimed||{};
+    const pending=pendingChestInvitees(friendships,session.user.id,
+      S.referral.onlineClaimed);
+    if(!pending.length)return 0;
+    const byId={}; (profiles||[]).forEach(function(p){byId[p.user_id]=p;});
+    const names=[];
+    pending.forEach(function(id){
+      S.referral.onlineClaimed[id]=new Date().toISOString();
+      const p=byId[id];
+      if(p&&p.username)S.referral.claimed[p.username]=S.referral.onlineClaimed[id];
+      names.push(p?(p.name||("@"+(p.username||"amigo"))):"Um amigo");
+    });
+    const total=pending.length*CHEST_XP;
+    S.xp+=total; save(); refreshHeader();
+    celebrateModal("Baú de XP aberto! 🧰",
+      '<p><b>'+names.map(escHtml).join(", ")+'</b> '
+      +(pending.length===1?"entrou":"entraram")+' pelo seu convite!<br>'
+      +'Você ganhou <b>+'+total+' XP</b> '
+      +'('+CHEST_XP+' XP por amigo).</p>');
+    publishProfile(true);
+    return total;
+  }
+  function loadFriends(){
+    if(busy)return Promise.resolve(false);
+    busy=true;
+    return freshSession().then(function(session){
+      if(!session){
+        friendsStatus="Entre na sua conta para ver seus amigos online.";
+        busy=false; paintRanking(); return false;
+      }
+      return apiFetch(buildFriendsRequest("friendshipsMine",CFG,session))
+        .then(function(rows){
+          const friendships=Array.isArray(rows)?rows:[];
+          const ids=[];
+          friendships.forEach(function(f){
+            const other=f.inviter_id===session.user.id?f.invitee_id:f.inviter_id;
+            if(other&&other!==session.user.id&&!ids.includes(other))ids.push(other);
+          });
+          const getProfiles=ids.length
+            ?apiFetch(buildFriendsRequest("profilesByIds",CFG,session,{ids:ids}))
+            :Promise.resolve([]);
+          return getProfiles.then(function(profiles){
+            cache={at:Date.now(),friends:Array.isArray(profiles)?profiles:[],
+              friendships:friendships};
+            saveCache();
+            friendsStatus="Atualizado agora · XP e ofensiva dos amigos "
+              +"sincronizam pela conta deles.";
+            grantChests(session,friendships,cache.friends);
+            busy=false; paintRanking();
+            return true;
+          });
+        });
+    }).catch(function(err){
+      busy=false;
+      friendsStatus=err&&err.status===0
+        ?"Sem conexão — mostrando a última lista salva neste aparelho."
+        :"Não foi possível atualizar os amigos agora. Toque em Atualizar.";
+      try{console.warn("[Classe Cello] amigos falhou, status:",
+        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+      paintRanking();
+      return false;
+    });
+  }
+  function acceptInviteCode(rawCode,fromLink){
+    const code=normalizeInviteCode(rawCode);
+    const resultEl=$("#invite-result");
+    function say(html){if(resultEl)resultEl.innerHTML=html;}
+    if(!code||!parseReferralCode(code)){
+      toast("Código de indicação inválido. Confira e tente de novo.");
+      say('<p class="small-note">Código inválido — confira o link ou o código recebido.</p>');
+      return Promise.resolve(false);
+    }
+    try{localStorage.setItem(PENDING_KEY,code);}catch(e){}
+    return freshSession().then(function(session){
+      if(!session){
+        say('<p class="small-note">Convite guardado! Crie sua conta ou '
+          +'entre para já entrar como amigo de quem te convidou.</p>');
+        return false;
+      }
+      return publishProfile(true).then(function(){
+        return apiFetch(buildFriendsRequest("profileByCode",CFG,session,
+          {code:code}));
+      }).then(function(rows){
+        const inviter=Array.isArray(rows)&&rows.length?rows[0]:null;
+        if(!inviter){
+          try{localStorage.removeItem(PENDING_KEY);}catch(e){}
+          toast("Não encontramos esse convite. Peça um link novo ao seu amigo.");
+          say('<p class="small-note">Convite não encontrado — quem convidou '
+            +'precisa abrir o app atualizado uma vez para o link valer.</p>');
+          return false;
+        }
+        if(inviter.user_id===session.user.id){
+          try{localStorage.removeItem(PENDING_KEY);}catch(e){}
+          toast("Esse é o seu próprio convite. Envie para um amigo!");
+          return false;
+        }
+        return apiFetch(buildFriendsRequest("friendshipInsert",CFG,session,
+          {inviterId:inviter.user_id})).then(function(){
+            try{localStorage.removeItem(PENDING_KEY);}catch(e){}
+            S.referral=S.referral||{claimed:{},welcomed:false};
+            const w=welcomeGrant(S.referral); S.referral=w.referral;
+            S.referral.onlineInviter=inviter.user_id;
+            if(w.grant)S.xp+=w.grant;
+            save(); refreshHeader(); publishProfile(true);
+            const who=inviter.name||("@"+(inviter.username||"seu amigo"));
+            celebrateModal("Você entrou como amigo de "+who+"! 👥",
+              '<p>Agora vocês acompanham o <b>XP</b> e a <b>ofensiva 🔥</b> '
+              +'um do outro na aba Amigos.'
+              +(w.grant?'<br>Você ganhou <b>+'+w.grant+' XP</b> de boas-vindas!':'')
+              +'</p>');
+            say('<p style="text-align:center">Amizade registrada com <b>'
+              +escHtml(who)+'</b> ✓</p>');
+            return loadFriends().then(function(){return true;});
+          });
+      });
+    }).catch(function(err){
+      /* offline/servidor: código fica guardado e tenta de novo ao logar/voltar */
+      friendsStatus="Sem conexão — seu convite ficou guardado e será "
+        +"confirmado quando a internet voltar.";
+      try{console.warn("[Classe Cello] aceitar convite falhou, status:",
+        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+      say('<p class="small-note">Sem conexão agora — convite guardado, '
+        +'confirmamos assim que a internet voltar.</p>');
+      return false;
+    });
+  }
+  function acceptPendingInvite(){
+    let code=null;
+    try{code=localStorage.getItem(PENDING_KEY);}catch(e){}
+    if(code)return acceptInviteCode(code,true);
+    return Promise.resolve(false);
+  }
+
+  /* ---- convite compartilhado: link do site, onde a pessoa se cadastra ---- */
+  inviteText=function(){
+    return "🎻 Estou estudando violoncelo no Classe Cello (Método Dotzauer, Vol. 1 e 2) — "
+      +streakAlive()+" dias de ofensiva 🔥 e "+S.xp+" XP!\n"
+      +"Entre pelo meu link: "+inviteLinkFor(myReferralCode())+"\n"
+      +"É só abrir, criar sua conta (Google ou e-mail) e você já entra "
+      +"como meu amigo no app, com +100 XP de boas-vindas. "
+      +"A gente acompanha o XP e a ofensiva um do outro. Estude comigo!";
+  };
+  window.copyInviteLink=function(){
+    const link=inviteLinkFor(myReferralCode());
+    if(navigator.clipboard)navigator.clipboard.writeText(link);
+    toast("Link de convite copiado! Cole onde quiser enviar");
+  };
+  /* código digitado manualmente usa o mesmo caminho online */
+  useInviteCode=function(){
+    const el=$("#invite-code");
+    acceptInviteCode(el?el.value:"",false);
+  };
+  window.__ccFriendsRefresh=function(btn){
+    if(btn)btn.disabled=true;
+    return publishProfile(true).then(loadFriends).then(function(ok){
+      if(btn)btn.disabled=false; return ok;});
+  };
+
+  function rankingHTML(){
+    const session=loadSession();
+    const me=session?myProfile(session):null;
+    const entries=rankingEntries(me,cache.friends);
+    if(!cache.friends.length){
+      return '<p class="small-note">Nenhum amigo online ainda. '
+        +'Compartilhe seu link de convite: quando a pessoa criar a conta '
+        +'por ele, ela aparece aqui automaticamente, com XP e ofensiva.</p>'
+        +(me?'<div class="lib-item" style="cursor:default">'
+          +'<span class="ic">🎻</span><span style="flex:1"><b>Você</b>'
+          +'<span>'+(me.username?"@"+escHtml(me.username)+" · ":"")
+          +me.xp+' XP · 🔥 '+me.streak+' '
+          +(me.streak===1?"dia":"dias")+' de ofensiva</span></span></div>':"");
+    }
+    return entries.map(function(e,i){
+      const initial=escHtml((e.name||"🎻").trim().charAt(0).toUpperCase()||"🎻");
+      const accent=/^#[0-9a-f]{6}$/i.test(e.accent||"")?e.accent:"var(--accent)";
+      return '<div class="lib-item" style="cursor:default'
+        +(e.isMe?';border:1.5px solid var(--accent)':"")+'">'
+        +'<span class="ic" style="background:'+accent+';color:#fff;'
+        +'border-radius:50%;width:38px;height:38px;display:flex;'
+        +'align-items:center;justify-content:center;font-weight:900">'
+        +initial+'</span>'
+        +'<span style="flex:1"><b>'+(i+1)+'º · '
+        +(e.isMe?"Você":escHtml(e.name))+'</b>'
+        +'<span>'+(e.username?"@"+escHtml(e.username)+" · ":"")
+        +e.xp+' XP · 🔥 '+e.streak+' '
+        +(e.streak===1?"dia":"dias")+' de ofensiva</span></span></div>';
+    }).join("");
+  }
+  function paintRanking(){
+    const list=$("#online-friends-list");
+    if(list)list.innerHTML=rankingHTML();
+    const st=$("#friends-status");
+    if(st)st.textContent=friendsStatus;
+    const count=$("#online-friends-count");
+    if(count)count.textContent=String(cache.friends.length);
+  }
+
+  renderFriends=function(){
+    refreshHeader();
+    const claimed=Object.keys((S.referral&&S.referral.claimed)||{});
+    const local=dedupeLocalFriends(S.friends,cache.friends);
+    const localList=local.length?local.map(function(x){
+      const f=x.friend;
+      return '<div class="lib-item" style="cursor:default"><span class="ic">🎻</span>'
+        +'<span style="flex:1"><b>'+escHtml(f.name)+'</b><span>@'
+        +escHtml(f.username||"amigo")+' · adicionado em '
+        +escHtml(f.since||"")+'</span></span>'
+        +'<button class="btn secondary small" style="width:auto;margin:0;padding:9px 13px" '
+        +'onclick="removeFriend('+x.index+')">Remover</button></div>';
+    }).join(""):"";
+    $("#view-friends").innerHTML=
+     '<h2 style="margin:20px 0 4px">Amigos</h2>'
+     +'<p class="goal">Estudar junto mantém a ofensiva acesa. Envie seu '
+     +'link: a pessoa cria a conta no site e já entra como seu amigo, '
+     +'com XP e ofensiva visíveis aqui.</p>'
+     +'<div class="card"><div class="streak-hero">'
+     +'<div class="big-flame"><span class="flame">🔥</span></div>'
+     +'<div class="days">'+streakAlive()+' '
+     +(streakAlive()===1?"dia":"dias")+' de ofensiva</div>'
+     +'<p class="small-note" style="margin:0">'
+     +escHtml(S.profile.username?"@"+S.profile.username:(S.profile.name||"Você"))
+     +' · '+S.xp+' XP · '+doneCount()+'/'+LESSONS.length+' aulas</p>'
+     +weekDotsHTML()+'</div>'
+     +'<button class="btn" onclick="shareInvite()">Convidar amigos pelo link</button>'
+     +'<button class="btn secondary" onclick="copyInviteLink()">Copiar meu link de convite</button>'
+     +'<p class="small-note" style="text-align:center;margin-bottom:6px">Seu link de convite</p>'
+     +'<div class="code-box">'+escHtml(inviteLinkFor(myReferralCode()))+'</div>'
+     +'<p class="small-note" style="text-align:center;margin-bottom:6px">Seu código de indicação</p>'
+     +'<div class="code-box">'+myReferralCode()+'</div>'
+     +'<p class="small-note">Quem entrar pelo seu link ganha <b>+100 XP</b> '
+     +'de boas-vindas e você abre um <b>baú de '+CHEST_XP+' XP</b> por amigo, '
+     +'automaticamente, sem código de confirmação.'
+     +(claimed.length?" Baús já abertos: "+claimed.length+".":"")+'</p></div>'
+     +'<div class="card"><h3>Ranking entre amigos '
+     +'(<span id="online-friends-count">'+cache.friends.length+'</span>)</h3>'
+     +'<div id="online-friends-list">'+rankingHTML()+'</div>'
+     +'<p class="small-note" id="friends-status">'+escHtml(friendsStatus)+'</p>'
+     +'<button class="btn secondary small" style="width:auto" '
+     +'onclick="__ccFriendsRefresh(this)">Atualizar</button>'
+     +'<p class="small-note">Privacidade: seus amigos veem apenas seu nome, '
+     +'@usuário, XP e ofensiva. Seu progresso detalhado fica só na sua conta.</p></div>'
+     +'<div class="card"><h3>Recebi um convite</h3>'
+     +'<p class="small-note" style="margin-top:0">Alguém te indicou? Cole o código '
+     +'de indicação dele para virar amigo e ganhar +100 XP de boas-vindas.</p>'
+     +'<div class="field"><label>Código de indicação</label>'
+     +'<input type="text" id="invite-code" placeholder="CC-..."></div>'
+     +'<button class="btn" onclick="useInviteCode()">Usar código</button>'
+     +'<div id="invite-result"></div></div>'
+     +'<div class="card"><h3>Abrir meu baú de XP (código antigo)</h3>'
+     +'<p class="small-note" style="margin-top:0">Convites pelo link abrem o baú '
+     +'sozinhos. Este campo é só para códigos de confirmação antigos.</p>'
+     +'<div class="field"><label>Código de confirmação</label>'
+     +'<input type="text" id="chest-code" placeholder="OK-..."></div>'
+     +'<button class="btn gold" onclick="claimChest()">Abrir baú de '
+     +CHEST_XP+' XP</button><div id="chest-result"></div></div>'
+     +'<div class="card"><h3>Adicionar amigo (lista local)</h3>'
+     +'<div class="field"><label>Nome do amigo</label>'
+     +'<input type="text" id="friend-name" placeholder="Ex.: Maria"></div>'
+     +'<div class="field"><label>@usuário dele no app</label>'
+     +'<input type="text" id="friend-user" placeholder="Ex.: maria.cello"></div>'
+     +'<button class="btn gold" onclick="addFriend()">Adicionar à minha lista</button></div>'
+     +(localList?'<h3 style="margin:20px 0 6px">Amigos da lista local</h3>'+localList:"");
+    publishProfile(false);
+    loadFriends();
+  };
+
+  /* captura ?convite= ao abrir (sobrevive a cadastro/e-mail/Google) */
+  try{
+    const code=parseInviteParam(window.location.search||"");
+    if(code){
+      localStorage.setItem(PENDING_KEY,code);
+      if(window.history&&history.replaceState)
+        history.replaceState(null,"",window.location.pathname+window.location.hash);
+    }
+  }catch(e){}
+
+  /* após cada sincronização de progresso: perfil público + convite pendente
+     + amigos (baú de quem convidou é conferido na carga da lista) */
+  window.__ccFriendsAfterSync=function(){
+    publishProfile(false).then(acceptPendingInvite).then(loadFriends);
+  };
+  window.__ccFriends={load:loadFriends,publish:publishProfile,
+    accept:acceptInviteCode,acceptPending:acceptPendingInvite,
+    cache:function(){return cache;}};
+  window.addEventListener("online",function(){
+    publishProfile(true).then(acceptPendingInvite).then(loadFriends);});
+  /* "tempo real": enquanto a aba Amigos estiver aberta e visível */
+  setInterval(function(){
+    const v=document.querySelector("#view-friends");
+    if(v&&v.classList.contains("active")
+      &&document.visibilityState==="visible"){
+      publishProfile(false); loadFriends();
+    }
+  },20000);
+  if(loadSession())
+    setTimeout(function(){
+      publishProfile(true).then(acceptPendingInvite).then(loadFriends);
+    },900);
+})();
 
 /* ===================== v4.35: botão flutuante de apoio (Pix) =====================
    Botão redondo com o cello, flutuando acima da barra de abas; toque abre
