@@ -2604,7 +2604,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2901,7 +2901,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3005,7 +3005,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.10</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.11</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4565,7 +4565,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.10 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -9450,16 +9450,39 @@ function googleAuthUrl(cfg,redirectTo){
   if(redirectTo)u+="&redirect_to="+encodeURIComponent(redirectTo);
   return u;
 }
-/* normaliza a resposta de sessão do Supabase para guardar no aparelho */
+/* claims do JWT (payload base64url, SEM validar assinatura): só para
+   identificar localmente quem é o dono do token quando a sessão salva
+   veio do OAuth do Google sem objeto user (user.id vazio). Quem valida
+   de verdade é o servidor, a cada chamada com o Bearer. */
+function authJwtClaims(token){
+  try{
+    const part=String(token||"").split(".")[1];
+    if(!part)return null;
+    let b64=part.replace(/-/g,"+").replace(/_/g,"/");
+    while(b64.length%4)b64+="=";
+    const bin=atob(b64);
+    let text="";
+    for(let i=0;i<bin.length;i++)
+      text+="%"+("0"+bin.charCodeAt(i).toString(16)).slice(-2);
+    const claims=JSON.parse(decodeURIComponent(text));
+    return claims&&typeof claims==="object"?claims:null;
+  }catch(e){return null;}
+}
+/* normaliza a resposta de sessão do Supabase para guardar no aparelho.
+   Sem objeto user (retorno OAuth implícito), o dono do token vem das
+   claims do JWT — a sessão já nasce completa, com user.id. */
 function parseAuthSession(json,nowSec){
   if(!json||!json.access_token)return null;
   const user=json.user||{},meta=user.user_metadata||{};
+  const claims=authJwtClaims(json.access_token)||{};
+  const cmeta=claims.user_metadata||{};
   const now=typeof nowSec==="number"?nowSec:Math.floor(Date.now()/1000);
   return {access_token:json.access_token,
     refresh_token:json.refresh_token||"",
-    expires_at:json.expires_at||(now+(json.expires_in||3600)),
-    user:{id:user.id||"",email:user.email||"",
-      name:meta.name||meta.full_name||""}};
+    expires_at:json.expires_at||claims.exp||(now+(json.expires_in||3600)),
+    user:{id:user.id||claims.sub||"",
+      email:user.email||claims.email||"",
+      name:meta.name||meta.full_name||cmeta.name||cmeta.full_name||""}};
 }
 function authSessionExpired(session,nowSec){
   if(!session||!session.access_token)return true;
@@ -10009,24 +10032,102 @@ function authEscapeHtml(s){
   }
   function setSyncState(st){syncState=st;paintSyncStatus();}
 
-  /* token válido antes de chamar a API (refresh existente) */
+  /* ---------- sessão autocurativa (1.1.1.11) ----------
+     Login Google (OAuth implícito) salvava a sessão SEM user.id quando a
+     busca de /auth/v1/user falhava/atrasava: o portão liberava (tinha
+     token), mas amigos/sync tratavam como deslogado ("Entre na sua conta
+     para buscar amigos" mesmo logado). Agora: havendo token, a sessão se
+     completa sozinha — busca o usuário no servidor e, se a rede falhar,
+     usa o "sub" do JWT. Null de verdade só sem token ou com sessão
+     inválida definitiva (401/400/403); falha temporária (rede, 429, 5xx)
+     devolve a sessão para a chamada tentar e mostrar erro de conexão,
+     nunca "entre na conta". */
+  function saveSession(s){
+    try{localStorage.setItem(AUTH_SESSION_KEY,JSON.stringify(s));}catch(e){}
+  }
+  function sessionUserId(s){return s&&s.user&&s.user.id?s.user.id:"";}
+  /* completa user{id,email,name} a partir das claims do próprio token */
+  function healSessionFromJwt(s){
+    if(!s||sessionUserId(s))return s;
+    const claims=authJwtClaims(s.access_token);
+    if(!claims||!claims.sub)return s;
+    const meta=claims.user_metadata||{};
+    s.user={id:claims.sub,
+      email:(s.user&&s.user.email)||claims.email||"",
+      name:(s.user&&s.user.name)||meta.name||meta.full_name||""};
+    saveSession(s);
+    return s;
+  }
+  function authJsonFetch(req){
+    const opts={method:req.method,headers:req.headers};
+    if(req.body)opts.body=JSON.stringify(req.body);
+    return fetch(req.url,opts).then(function(res){
+      return res.text().then(function(text){
+        let json=null; try{json=text?JSON.parse(text):null;}catch(e){}
+        if(!res.ok)throw {status:res.status,payload:json};
+        return json;});
+    },function(){throw {status:0,payload:null};});
+  }
+  let healPromise=null;
+  /* sessão com token mas sem user.id: busca /auth/v1/user e salva a
+     corrigida; rede fora/servidor: cai para o sub do JWT; 401 definitivo
+     (token inválido de verdade): null, aí sim é para entrar de novo. */
+  function healSession(s){
+    if(sessionUserId(s))return Promise.resolve(s);
+    if(healPromise)return healPromise;
+    const req=buildAuthRequest("user",SYNC_CFG,{accessToken:s.access_token});
+    healPromise=authJsonFetch(req).then(function(user){
+      healPromise=null;
+      if(user&&user.id){
+        const meta=user.user_metadata||{};
+        s.user={id:user.id,email:user.email||(s.user&&s.user.email)||"",
+          name:meta.name||meta.full_name||(s.user&&s.user.name)||""};
+        saveSession(s);
+        return s;
+      }
+      const healed=healSessionFromJwt(s);
+      return sessionUserId(healed)?healed:null;
+    }).catch(function(err){
+      healPromise=null;
+      if(err&&(err.status===401||err.status===403))return null;
+      const healed=healSessionFromJwt(s);
+      return sessionUserId(healed)?healed:s;
+    });
+    return healPromise;
+  }
+  /* token válido antes de chamar a API (refresh + autocura);
+     chamadas simultâneas (abertura: sync + amigos + perfil) dividem
+     a mesma promessa, sem disparar vários refresh de uma vez */
+  let freshPromise=null;
   function freshSession(){
+    if(freshPromise)return freshPromise;
+    freshPromise=freshSessionInner().then(function(s){
+      freshPromise=null; return s;
+    },function(err){freshPromise=null; throw err;});
+    return freshPromise;
+  }
+  function freshSessionInner(){
     const s=loadSession();
-    if(!s||!s.access_token||!(s.user&&s.user.id))return Promise.resolve(null);
-    if(!authSessionExpired(s))return Promise.resolve(s);
+    if(!s||!s.access_token)return Promise.resolve(null);
+    if(!authSessionExpired(s))return healSession(s);
     if(!s.refresh_token)return Promise.resolve(null);
     const req=buildAuthRequest("refresh",SYNC_CFG,{refreshToken:s.refresh_token});
-    return fetch(req.url,{method:req.method,headers:req.headers,
-      body:JSON.stringify(req.body)}).then(function(res){
-        return res.text().then(function(text){
-          let json=null; try{json=text?JSON.parse(text):null;}catch(e){}
-          if(!res.ok)throw {status:res.status};
-          const fresh=parseAuthSession(json);
-          if(fresh){if(!fresh.user.email&&s.user)fresh.user=s.user;
-            try{localStorage.setItem(AUTH_SESSION_KEY,JSON.stringify(fresh));}catch(e){}
-            return fresh;}
-          return null;});
-      });
+    return authJsonFetch(req).then(function(json){
+      const fresh=parseAuthSession(json);
+      if(!fresh)return healSessionFromJwt(s);
+      if(!sessionUserId(fresh)&&sessionUserId(s))fresh.user=s.user;
+      saveSession(fresh);
+      return healSession(fresh);
+    }).catch(function(err){
+      /* sessão revogada/inválida de verdade: deslogado, mensagem de
+         entrar de novo é a correta */
+      if(authRefreshFailureAction(err&&err.status)==="login")
+        return null;
+      /* rede/servidor: NÃO é deslogado — devolve a sessão (completada
+         pelo JWT) para a chamada tentar e mostrar erro de conexão */
+      const healed=healSessionFromJwt(s);
+      return sessionUserId(healed)?healed:s;
+    });
   }
   function syncFetch(req){
     const opts={method:req.method,headers:req.headers};
@@ -10110,8 +10211,13 @@ function authEscapeHtml(s){
   window.__ccSync={merge:syncMergeProgress,buildRequest:buildSyncRequest,
     now:syncNow,schedule:scheduleSync};
   window.addEventListener("online",function(){syncNow();});
-  /* abrir já logado: sincroniza (login novo chama __ccSyncNow no authSuccess) */
-  if(loadSession())setTimeout(syncNow,600);
+  /* abrir já logado: corrige sessão incompleta (Google sem user.id) em
+     segundo plano, sem travar a abertura, e sincroniza (login novo chama
+     __ccSyncNow no authSuccess) */
+  if(loadSession()){
+    freshSession().catch(function(){});
+    setTimeout(syncNow,600);
+  }
 })();
 
 
@@ -10143,7 +10249,16 @@ function authEscapeHtml(s){
   function freshSession(){
     if(window.__ccFreshSession)return window.__ccFreshSession();
     const s=loadSession();
-    if(!s||!s.access_token||!(s.user&&s.user.id))return Promise.resolve(null);
+    if(!s||!s.access_token)return Promise.resolve(null);
+    if(!(s.user&&s.user.id)){
+      const claims=authJwtClaims(s.access_token);
+      if(claims&&claims.sub){
+        const meta=claims.user_metadata||{};
+        s.user={id:claims.sub,email:claims.email||"",
+          name:meta.name||meta.full_name||""};
+        try{localStorage.setItem(AUTH_SESSION_KEY,JSON.stringify(s));}catch(e){}
+      }
+    }
     return Promise.resolve(s);
   }
   function apiFetch(req){
@@ -10427,7 +10542,7 @@ function authEscapeHtml(s){
     const box=$("#friend-search-results"); if(!box)return;
     const session=loadSession();
     const entries=annotateSearchResults(searchResults,
-      session?session.user.id:null,friendIds());
+      session&&session.user?session.user.id:null,friendIds());
     let html="";
     if(searchStatus)
       html+='<p class="small-note">'+escHtml(searchStatus)+'</p>';
