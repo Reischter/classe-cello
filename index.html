@@ -2063,7 +2063,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 4.37 · funciona 100% offline · progresso salvo no aparelho</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.1 · funciona 100% offline · progresso salvo no aparelho</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2360,7 +2360,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 4.37 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.1 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -2464,7 +2464,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 4.37</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.1</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4017,7 +4017,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 4.37 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.1 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -8647,22 +8647,6 @@ function ccNeedsActivation(st){
     if(S.activated===undefined&&activated!==undefined){
       S.activated=activated; S.activatedAt=activatedAt; save();
     }
-  };
-
-  /* status nas Configurações (sem mostrar a chave) */
-  const _renderProgressOrig425=renderProgress;
-  renderProgress=function(){
-    _renderProgressOrig425();
-    const view=$("#view-progress");
-    if(!view||!view.innerHTML||view.innerHTML.includes("activation-settings-card"))return;
-    view.innerHTML+=`<div class="card activation-settings-card">
-      <h3>🔑 Acesso completo</h3>
-      ${S.activated
-        ? `<p class="small-note" style="margin:0">Acesso completo ativado ✓</p>`
-        : `<p class="small-note">Este aparelho ainda não foi ativado.
-             Digite a chave recebida após a compra para liberar o método completo.</p>
-           <button class="btn" onclick="showActivation()">Ativar com minha chave</button>`}
-    </div>`;
   };
 
   window.__activation425={valid:ccValidKey,needsActivation:ccNeedsActivation};
