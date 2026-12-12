@@ -1,9 +1,26 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="grad-azul">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Classe Cello — Método Dotzauer, Vol. 1 e 2</title>
+<meta name="theme-color" content="#04101f">
+<script>
+/* 1.1.1.7: tema padrao Azul Profundo desde a abertura (sem flash).
+   Escolha explicita salva e respeitada; automatico herdado/invalido
+   (nunca escolheu) abre em Azul Profundo. */
+(function(){try{
+  var t="grad-azul",raw=localStorage.getItem("celloemfases.v1");
+  if(raw){var st=JSON.parse(raw)||{},v=st.theme,
+    valid=["auto","light","dark","amoled"].indexOf(v)>=0||/^grad-[a-z]+$/.test(v||""),
+    explicit=valid&&(st.themeChosen===true||(st.themeChosen===undefined&&v!=="auto"));
+    if(explicit)t=v==="auto"
+      ?(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):v;}
+  document.documentElement.setAttribute("data-theme",t);
+  document.documentElement.style.background=
+    t==="light"?"#ffffff":t==="amoled"?"#000000":t==="dark"?"#0f0f11":"#04101f";
+}catch(e){}})();
+</script>
 <style>
 :root{
   --bg:#0f0f11; --bg2:#17171a; --card:#1c1c1f; --card2:#26262b; --line:#2f2f36; --accent:#3ea6d8; --accent-d:#2b7fa8;
@@ -801,10 +818,11 @@ html[data-theme="light"] .seg button.sel{background:var(--accent)!important;
 body.has-ads{padding-bottom:56px}
 body.has-ads #premium-fab{bottom:184px}
 
-/* ===== v4.9: abertura azul, somente letras brancas ===== */
+/* ===== abertura Azul Profundo, somente letras brancas ===== */
+/* 1.1.1.7: splash no gradiente Azul Profundo (tema padrao), letras brancas */
 #splash{position:fixed;inset:0;z-index:999;overflow:hidden;cursor:pointer;color:#ffffff;
-  background:radial-gradient(760px 480px at 50% 38%,rgba(255,255,255,.16),transparent 65%),
-             linear-gradient(160deg,#3ea6d8 0%,#1d6f9f 55%,#124e73 100%);
+  background:radial-gradient(760px 480px at 50% 38%,rgba(62,166,216,.30),transparent 65%),
+             linear-gradient(160deg,#0b2f5c 0%,#04101f 58%,#000000 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   transition:opacity .5s ease,transform .5s ease}
 #splash.splash-out{opacity:0;transform:scale(1.03);pointer-events:none}
@@ -1159,6 +1177,10 @@ body.auth-gated #support-fab{visibility:hidden}
    Fundo estatico em gradiente suave cor -> preto, superficies
    translucidas, texto claro legivel, partitura clara tipo papel
    (como no AMOLED). Sem animacao de fundo. */
+html{background:#04101f}
+html[data-theme="light"]{background:#ffffff}
+html[data-theme="dark"]{background:#0f0f11}
+html[data-theme="amoled"]{background:#000000}
 html[data-theme="grad-azul"]{--grad-top:#0b2f5c;--grad-mid:#04101f;--muted:#b9c9dc}
 html[data-theme="grad-marsala"]{--grad-top:#5c1a2b;--grad-mid:#1d060e;--muted:#dec3c9}
 html[data-theme="grad-violeta"]{--grad-top:#34185e;--grad-mid:#120722;--muted:#cdc2e6}
@@ -1275,6 +1297,27 @@ body.reduce-motion .grad-swatch{transition:none}
      (S._modifiedAt local vs updated_at da nuvem), preenchendo vazios
    - nuvem vazia/ausente nunca apaga o local; local vazio adota a nuvem */
 /*sync-pure-start*/
+/* 1.1.1.7: tema padrao = Azul Profundo. Regra: escolha EXPLICITA
+   (S.themeChosen, gravado ao tocar num tema) sempre vence, inclusive
+   "Automatico" escolhido. Estados antigos sem a flag: tema diferente
+   de "auto" so existia por escolha do usuario (o padrao herdado era
+   auto), logo conta como explicito; "auto"/invalido/ausente sem flag
+   = nunca escolheu -> abre em Azul Profundo (themeChosen=false). */
+const DEFAULT_THEME="grad-azul";
+function themePrefInfo(st){
+  const t=st&&st.theme;
+  const valid=["auto","light","dark","amoled"].indexOf(t)>=0
+    ||/^grad-[a-z]+$/.test(t||"");
+  const explicit=!!(valid&&(st.themeChosen===true
+    ||(st.themeChosen===undefined&&t!=="auto")));
+  return {theme:explicit?t:DEFAULT_THEME,explicit:explicit};
+}
+function normalizeThemePref(st){
+  if(!st||typeof st!=="object")return st;
+  const info=themePrefInfo(st);
+  st.theme=info.theme; st.themeChosen=info.explicit;
+  return st;
+}
 function syncClone(o){try{return JSON.parse(JSON.stringify(o==null?null:o));}catch(e){return null;}}
 function syncIsObj(o){return !!o&&typeof o==="object"&&!Array.isArray(o);}
 function syncUnionMap(a,b){
@@ -1332,7 +1375,8 @@ function syncStreak(a,b){
 function syncMergeProgress(local,cloud,cloudUpdatedAt){
   local=syncIsObj(local)?local:{};
   if(!syncIsObj(cloud)||!Object.keys(cloud).length){
-    const only=syncClone(local); only.activated=true; return only;}
+    const only=syncClone(local); only.activated=true;
+    normalizeThemePref(only); return only;}
   const localTs=Number(local._modifiedAt)||0;
   const cloudTs=cloudUpdatedAt?Date.parse(cloudUpdatedAt)||0:(Number(cloud._modifiedAt)||0);
   const newer=cloudTs>localTs?cloud:local;
@@ -1409,6 +1453,12 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   out.profile=Object.assign({},syncClone(older.profile||{}),syncClone(newer.profile||{}));
   ["name","username","photo","google"].forEach(function(k){
     if(!out.profile[k])out.profile[k]=(older.profile||{})[k]||"";});
+  /* tema: escolha explicita vence padrao herdado; duas explicitas,
+     vale a mais recente; nenhuma explicita -> Azul Profundo */
+  const lt=themePrefInfo(local), ct=themePrefInfo(cloud);
+  const tw=(lt.explicit&&ct.explicit)?(newer===cloud?ct:lt)
+    :lt.explicit?lt:ct.explicit?ct:{theme:DEFAULT_THEME,explicit:false};
+  out.theme=tw.theme; out.themeChosen=tw.explicit;
   out.activated=true;
   out._modifiedAt=Math.max(localTs,cloudTs);
   return out;
@@ -1822,7 +1872,7 @@ L(8,"🎓","Prova final: seu recital","Formatura da trilha",
 /* ===================== ESTADO ===================== */
 const $=s=>document.querySelector(s);
 const KEY="celloemfases.v1";
-let S={done:{},xp:0,unlockAll:false,a4:440,theme:"auto",onboarded:false,
+let S={done:{},xp:0,unlockAll:false,a4:440,theme:"grad-azul",themeChosen:false,onboarded:false,
   profile:{name:"",username:"",photo:"",google:""},
   reminder:{enabled:false,time:"19:00"},
   streak:{count:0,last:"",days:[],freezes:1,freezeMonth:""},friends:[],
@@ -1836,7 +1886,10 @@ try{const raw=localStorage.getItem(KEY);
     S.seen22=!!old.seen22; S.accent=old.accent||"azul";
     if(!old.mig48){if(!old.accent||old.accent==="coral")S.accent="azul";S.mig48=true;}
     if(!old.mig49){if(S.accent==="coral")S.accent="azul";S.mig49=true;}
-    if(!old.mig410){if(S.theme!=="amoled")S.theme="auto";S.mig410=true;}
+    if(!old.mig410){S.mig410=true;}
+    /* 1.1.1.7: sem escolha explicita -> Azul Profundo (info do estado
+       salvo, pois o padrao de S ja traz themeChosen=false) */
+    const _ti=themePrefInfo(old); S.theme=_ti.theme; S.themeChosen=_ti.explicit;
     S.fontScale=old.fontScale||1; S.reduceMotion=!!old.reduceMotion;
     S.seen30=!!old.seen30; S.seen31=!!old.seen31; S.pass=old.pass||{}; S.trophies=old.trophies||{}; S.referral=old.referral||{claimed:{},welcomed:false}; S.exams=old.exams||{};
     S.ccb=Object.assign({fav:{},done:{},titles:{}},old.ccb||{});
@@ -1848,7 +1901,7 @@ function applyTheme(){
   document.documentElement.setAttribute("data-theme",t);
   const b=$("#theme-btn"); if(b)b.textContent=t==="light"?"🌙":"☀️";
 }
-function toggleTheme(){S.theme=S.theme==="light"?"dark":"light";save();applyTheme();
+function toggleTheme(){S.theme=S.theme==="light"?"dark":"light";S.themeChosen=true;save();applyTheme();
   toast(S.theme==="light"?"Tema claro ☀️":"Tema escuro 🌙");}
 function todayStr(d){d=d||new Date();
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -2304,7 +2357,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.6 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2602,9 +2655,9 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.6 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
-function setTheme(t){S.theme=t;save();applyTheme();renderProgress();}
+function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
   /* v4.14: @usuario opcional, definido/editado aqui nas Configuracoes.
      Formato: letras, numeros, ponto e sublinhado, 3-20 caracteres,
@@ -2661,8 +2714,8 @@ function importBackup(){
 }
 function resetAll(){
   if(!confirm("Apagar progresso, XP e ofensiva? Seu perfil e foto serão mantidos."))return;
-  const keep={profile:S.profile,theme:S.theme,reminder:S.reminder,friends:S.friends,a4:S.a4};
-  S={done:{},xp:0,unlockAll:false,a4:keep.a4,theme:keep.theme,onboarded:true,
+  const keep={profile:S.profile,theme:S.theme,themeChosen:S.themeChosen,reminder:S.reminder,friends:S.friends,a4:S.a4};
+  S={done:{},xp:0,unlockAll:false,a4:keep.a4,theme:keep.theme||"grad-azul",themeChosen:!!keep.themeChosen,onboarded:true,
      profile:keep.profile,reminder:keep.reminder,
      streak:{count:0,last:"",days:[]},friends:keep.friends};
   save(); refreshHeader(); renderProgress(); toast("Progresso apagado. Recomeçando do nível 0 🌱");
@@ -2706,7 +2759,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.6</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.7</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -2715,10 +2768,11 @@ function showOnboarding(){
       usuário (@) é opcional e pode ser criado depois em
       Configurações → Meu perfil.</p>
     <div class="field"><label>Tema</label><div class="seg">
-      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';applyTheme();showOnboarding()">📱 Automático</button>
-      <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';applyTheme();showOnboarding()">☀️ Claro</button>
-      <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';applyTheme();showOnboarding()">🌙 Escuro</button>
-      <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';applyTheme();showOnboarding()">⚫ AMOLED</button>
+      <button class="${S.theme==="grad-azul"?"sel":""}" onclick="S.theme='grad-azul';S.themeChosen=true;save();applyTheme();showOnboarding()">🌌 Azul Profundo</button>
+      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';S.themeChosen=true;save();applyTheme();showOnboarding()">📱 Automático</button>
+      <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';S.themeChosen=true;save();applyTheme();showOnboarding()">☀️ Claro</button>
+      <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';S.themeChosen=true;save();applyTheme();showOnboarding()">🌙 Escuro</button>
+      <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';S.themeChosen=true;save();applyTheme();showOnboarding()">⚫ AMOLED</button>
     </div></div>
     <button class="btn secondary" onclick="askMic()">🎙️ Permitir microfone (para o afinador C-G-D-A)</button>
     <div class="field"><label>Lembrete diário de estudo</label>
@@ -2768,7 +2822,8 @@ window.onBackupImported=function(json){
   try{
     const data=JSON.parse(json), st=data.state||data;
     if(!st||typeof st!=="object"||!("done" in st))throw new Error("formato");
-    S=Object.assign(S,st); S.onboarded=true; if(!st.mig45&&window.__migrate45){delete S.mig45;window.__migrate45();} if(!st.mig415&&window.__migrate415){delete S.mig415;window.__migrate415();} if(!S.mig48){if(!S.accent||S.accent==="coral")S.accent="azul";S.mig48=true;} if(!S.mig49){if(S.accent==="coral")S.accent="azul";S.mig49=true;} if(!S.mig410){if(S.theme!=="amoled")S.theme="auto";S.mig410=true;} save();
+    const _iti=themePrefInfo(st);
+    S=Object.assign(S,st); S.theme=_iti.theme; S.themeChosen=_iti.explicit; S.onboarded=true; if(!st.mig45&&window.__migrate45){delete S.mig45;window.__migrate45();} if(!st.mig415&&window.__migrate415){delete S.mig415;window.__migrate415();} if(!S.mig48){if(!S.accent||S.accent==="coral")S.accent="azul";S.mig48=true;} if(!S.mig49){if(S.accent==="coral")S.accent="azul";S.mig49=true;} if(!S.mig410){S.mig410=true;} save();
     applyTheme(); refreshHeader(); renderProgress(); renderPath();
     toast("☁️ Backup restaurado: perfil, ofensiva e progresso de volta!");
   }catch(e){toast("Esse arquivo não é um backup do Classe Cello.");}
@@ -4127,10 +4182,10 @@ function downloadPiecePdf(k){
 /* ===================== v3.9: reset correto + menus ===================== */
 function resetAll(){
   if(!confirm("Apagar progresso, XP, troféus e ofensiva e recomeçar a trilha do início? Seu perfil, foto e tema serão mantidos."))return;
-  const keep={profile:S.profile,theme:S.theme,accent:S.accent,accentCustom:S.accentCustom,accentChosen:S.accentChosen,
+  const keep={profile:S.profile,theme:S.theme,themeChosen:S.themeChosen,accent:S.accent,accentCustom:S.accentCustom,accentChosen:S.accentChosen,
     fontScale:S.fontScale,reduceMotion:S.reduceMotion,completionSound:S.completionSound!==false,
     reminder:S.reminder,friends:S.friends,a4:S.a4,referralId:S.referralId};
-  S={done:{},xp:0,unlockAll:false,a4:keep.a4||440,theme:keep.theme||"auto",
+  S={done:{},xp:0,unlockAll:false,a4:keep.a4||440,theme:keep.theme||"grad-azul",themeChosen:!!keep.themeChosen,
      onboarded:true,profile:keep.profile,reminder:keep.reminder,
      streak:{count:0,last:"",days:[],freezes:1,freezeMonth:""},
      friends:keep.friends||[],scores:{},review:{},pass:{},trophies:{},collectionCelebrated:false,moduleTrophiesCelebrated:{},referral:S.referral||{claimed:{},welcomed:false},exams:{},
@@ -4260,7 +4315,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.6 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.7 · funciona offline · progresso salvo no aparelho e no seu backup do Drive<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -5611,8 +5666,8 @@ function systemTheme(){
     return b.systemDark()?"dark":"light";}catch(e){}
   return _sysDarkMQ&&_sysDarkMQ.matches?"dark":"light";
 }
-function currentTheme(){ /* preferência salva (inclui gradientes) */
-  return validThemePref(S.theme)?S.theme:"auto";
+function currentTheme(){ /* escolha explicita, ou Azul Profundo padrao */
+  return themePrefInfo(S).theme;
 }
 function resolvedTheme(){ /* tema efetivo: automático vira claro/escuro */
   const t=currentTheme();
@@ -5660,6 +5715,7 @@ function animateThemeIcon(){
 toggleTheme=function(){
   const idx=THEME_CYCLE.indexOf(currentTheme());
   S.theme=THEME_CYCLE[(idx+1)%THEME_CYCLE.length];
+  S.themeChosen=true;
   save(); applyTheme(); animateThemeIcon(); haptic(35);
   toast(THEME_LABEL[S.theme]);
 };
@@ -5674,8 +5730,8 @@ setTheme=function(t){
 /* Atualiza os botões no lugar, sem redesenhar a tela (o menu Aparência
    não fecha e a seleção muda de cor na hora). */
 setTheme=function(t){
-  if(!validThemePref(t))t="auto";
-  S.theme=t;
+  if(!validThemePref(t))t=DEFAULT_THEME;
+  S.theme=t; S.themeChosen=true;
   /* destaque sugerido do gradiente: so se nunca escolheu cor propria */
   if(isGradTheme(t)&&!S.accentChosen){
     S.accent="custom"; S.accentCustom=GRAD_THEMES[t].accent;
@@ -5794,10 +5850,11 @@ showOnboarding=function(){
       usuário (@) é opcional e pode ser criado depois em
       Configurações → Meu perfil.</p>
     <div class="field"><label>Tema</label><div class="seg seg-theme">
-      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';applyTheme();showOnboarding()">📱 Automático</button>
-      <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';applyTheme();showOnboarding()">☀️ Claro</button>
-      <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';applyTheme();showOnboarding()">🌙 Escuro</button>
-      <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';applyTheme();showOnboarding()">⚫ AMOLED</button>
+      <button class="${S.theme==="grad-azul"?"sel":""}" onclick="S.theme='grad-azul';S.themeChosen=true;save();applyTheme();showOnboarding()">🌌 Azul Profundo</button>
+      <button class="${S.theme==="auto"?"sel":""}" onclick="S.theme='auto';S.themeChosen=true;save();applyTheme();showOnboarding()">📱 Automático</button>
+      <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';S.themeChosen=true;save();applyTheme();showOnboarding()">☀️ Claro</button>
+      <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';S.themeChosen=true;save();applyTheme();showOnboarding()">🌙 Escuro</button>
+      <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';S.themeChosen=true;save();applyTheme();showOnboarding()">⚫ AMOLED</button>
     </div></div>
     <button class="btn secondary" onclick="askMic()">🎙️ Permitir microfone (afinador e correção)</button>
     <div class="field"><label>Lembrete diário de estudo</label>
@@ -9684,7 +9741,7 @@ function authEscapeHtml(s){
     parseOAuthFragment:parseOAuthFragment};
 })();
 
-/* ===== 1.1.1.6: sincronização de progresso na conta =====
+/* ===== 1.1.1.7: sincronização de progresso na conta =====
    Inicializa DEPOIS de S, save() e da seção de auth (SUPABASE_URL,
    authConfigured, AUTH_SESSION_KEY...). Antes ficava no primeiro
    <script>, antes dessas definições: ReferenceError matava o bloco
