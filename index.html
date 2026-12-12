@@ -1717,13 +1717,27 @@ function welcomeGrant(referral){
 }
 function publicProfilePayload(state,session,code,streak,accentHexValue){
   const p=(state&&state.profile)||{};
-  return {user_id:session&&session.user&&session.user.id,
-    name:(p.name||"Aluno(a) de violoncelo").slice(0,80),
-    username:p.username?String(p.username).replace(/^@/,"").slice(0,40):null,
-    invite_code:code,xp:Math.max(0,Number(state&&state.xp)||0),
+  /* 1.1.1.12: profiles tem username/name NOT NULL — nunca enviar null
+     (sem @usuário = ""), senão o servidor recusa com 400/23502 e o
+     perfil nunca é criado (busca não encontra ninguém). */
+  return {user_id:(session&&session.user&&session.user.id)||"",
+    name:String(p.name||"Aluno(a) de violoncelo").slice(0,80),
+    username:p.username?String(p.username).replace(/^@/,"").slice(0,40):"",
+    invite_code:String(code||""),xp:Math.max(0,Number(state&&state.xp)||0),
     streak:Math.max(0,Number(streak)||0),
-    accent:accentHexValue||"#3ea6d8",
+    accent:String(accentHexValue||"#3ea6d8"),
     updated_at:new Date().toISOString()};
+}
+/* 1.1.1.12: mensagem de erro dos amigos pela causa real — nunca
+   rotular recusa do servidor como "sem internet". */
+function friendsErrorText(err,what){
+  const st=err&&typeof err.status==="number"?err.status:null;
+  if(st===0)return "Sem conexão — "+what+" precisa de internet.";
+  if(st===401||st===403)
+    return "Sua sessão expirou. Saia e entre de novo na sua conta para continuar.";
+  if(st!==null)
+    return "O servidor recusou agora (erro "+st+"). Tente de novo em instantes.";
+  return "Não foi possível concluir agora. Tente de novo em instantes.";
 }
 /*sync-pure-end*/
 
@@ -2604,7 +2618,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.12 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2901,7 +2915,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.12 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3005,7 +3019,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.11</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.12</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4565,7 +4579,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.11 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.12 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -9839,6 +9853,9 @@ function authEscapeHtml(s){
     closeModal();
     toast("Bem-vindo(a)"+(user.name?", "+user.name.split(" ")[0]:"")+"! Conta conectada ✓");
     if(window.__ccSyncNow)window.__ccSyncNow(); /* sincroniza progresso da conta */
+    /* 1.1.1.12: perfil público + amigos logo após entrar (Google/e-mail),
+       sem depender do sucesso da sincronização de progresso */
+    if(window.__ccFriendsAfterSync)window.__ccFriendsAfterSync();
     if($("#view-progress")&&$("#view-progress").classList.contains("active"))renderProgress();
     else if(S.activated&&!S.onboarded)showOnboarding();
   }
@@ -10237,7 +10254,7 @@ function authEscapeHtml(s){
   let cache={at:0,friends:[],friendships:[]};
   try{const raw=localStorage.getItem(CACHE_KEY);
     if(raw)cache=Object.assign(cache,JSON.parse(raw));}catch(e){}
-  let friendsStatus="",busy=false,lastProfileHash="";
+  let friendsStatus="",busy=false,lastProfileHash="",profilePublishFailed=false;
 
   function escHtml(s){return String(s==null?"":s)
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
@@ -10281,13 +10298,17 @@ function authEscapeHtml(s){
       const profile=myProfile(session);
       const hash=JSON.stringify([profile.name,profile.username,
         profile.invite_code,profile.xp,profile.streak,profile.accent]);
-      if(!force&&hash===lastProfileHash)return true;
+      /* 1.1.1.12: só pula se a última publicação DEU CERTO; se falhou,
+         tenta de novo na próxima sincronização/abertura/busca. */
+      if(!force&&!profilePublishFailed&&hash===lastProfileHash)return true;
       return apiFetch(buildFriendsRequest("profileUpsert",CFG,session,
         {profile:profile})).then(function(){
-          lastProfileHash=hash; return true;});
+          lastProfileHash=hash; profilePublishFailed=false; return true;});
     }).catch(function(err){
+      profilePublishFailed=true; lastProfileHash="";
       try{console.warn("[Classe Cello] perfil público falhou, status:",
-        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+        err&&typeof err.status==="number"?err.status:"desconhecido",
+        err&&err.payload&&(err.payload.message||err.payload.msg)||"");}catch(e){}
       return false;
     });
   }
@@ -10362,7 +10383,7 @@ function authEscapeHtml(s){
       busy=false;
       friendsStatus=err&&err.status===0
         ?"Sem conexão — mostrando a última lista salva neste aparelho."
-        :"Não foi possível atualizar os amigos agora. Toque em Atualizar.";
+        :friendsErrorText(err,"atualizar os amigos")+" Toque em Atualizar.";
       try{console.warn("[Classe Cello] amigos falhou, status:",
         err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
       paintRanking();
@@ -10573,8 +10594,12 @@ function authEscapeHtml(s){
         paintSearch(); return false;
       }
       searchStatus="Buscando…"; paintSearch();
-      return apiFetch(buildFriendsRequest("profilesSearch",CFG,session,
-        {term:term})).then(function(rows){
+      /* 1.1.1.12: garante meu perfil publicado antes de buscar
+         (quem nunca publicou não existe na busca dos outros) */
+      return publishProfile(false).then(function(){
+        return apiFetch(buildFriendsRequest("profilesSearch",CFG,session,
+          {term:term}));
+      }).then(function(rows){
           if(seq!==searchSeq)return false;
           searchResults=Array.isArray(rows)?rows:[];
           searchStatus=searchResults.length?""
@@ -10585,11 +10610,10 @@ function authEscapeHtml(s){
     }).catch(function(err){
       if(seq!==searchSeq)return false;
       searchResults=[];
-      searchStatus=err&&err.status===0
-        ?"Sem conexão — a busca de amigos precisa de internet."
-        :"Não foi possível buscar agora. Tente de novo em instantes.";
+      searchStatus=friendsErrorText(err,"a busca de amigos");
       try{console.warn("[Classe Cello] busca de amigos falhou, status:",
-        err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
+        err&&typeof err.status==="number"?err.status:"desconhecido",
+        err&&err.payload&&(err.payload.message||err.payload.msg)||"");}catch(e){}
       paintSearch(); return false;
     });
   }
@@ -10619,9 +10643,7 @@ function authEscapeHtml(s){
       });
     }).catch(function(err){
       if(btn)btn.disabled=false;
-      toast(err&&err.status===0
-        ?"Sem conexão — tente adicionar quando a internet voltar."
-        :"Não foi possível adicionar agora. Tente de novo.");
+      toast(friendsErrorText(err,"adicionar amigos"));
       try{console.warn("[Classe Cello] adicionar amigo falhou, status:",
         err&&typeof err.status==="number"?err.status:"desconhecido");}catch(e){}
       return false;
