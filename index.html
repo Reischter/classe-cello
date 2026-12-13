@@ -1365,6 +1365,68 @@ html[data-theme="grad-ceu"] kbd{background:rgba(255,255,255,.75);color:#10283d}
 html[data-theme="grad-ceu"] .grad-swatch .grad-dot{
   border-color:rgba(43,127,168,.55)}
 
+
+/* ===== 1.1.1.20: setinha flutuante para a lição atual (Trilha) =====
+   Botão discreto no centro, acima da barra de abas, com vidro fosco
+   (backdrop-filter blur + saturação) combinando com cada tema:
+   claro/Azul Céu = vidro claro; escuro/gradientes = vidro escuro
+   translúcido; AMOLED = discreto sobre preto. Borda fina e sombra
+   suave no padrão dos cartões. Sem suporte a backdrop-filter, o
+   fundo translúcido de reserva mantém a legibilidade. */
+#current-lesson-arrow{position:fixed;left:50%;z-index:44;
+  bottom:calc(88px + env(safe-area-inset-bottom));
+  width:58px;height:48px;border-radius:99px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:0;
+  color:var(--accent);
+  background:color-mix(in srgb,var(--card) 72%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));
+  box-shadow:0 10px 26px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);
+  backdrop-filter:blur(14px) saturate(1.5);
+  opacity:0;transform:translate(-50%,12px) scale(.9);pointer-events:none;
+  transition:opacity .3s ease,transform .35s cubic-bezier(.34,1.56,.64,1);
+  -webkit-tap-highlight-color:transparent}
+#current-lesson-arrow.show{opacity:.96;transform:translate(-50%,0);
+  pointer-events:auto}
+#current-lesson-arrow:active{transform:translate(-50%,2px) scale(.94)}
+#current-lesson-arrow svg{width:26px;height:26px;display:block;
+  transition:transform .3s ease;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+#current-lesson-arrow.up svg{transform:rotate(180deg)}
+#current-lesson-arrow:focus-visible{outline:3px solid var(--accent);
+  outline-offset:3px}
+/* vidro claro: tema claro e Azul Céu */
+html[data-theme="light"] #current-lesson-arrow,
+html[data-theme="grad-ceu"] #current-lesson-arrow{
+  color:var(--accent-d);
+  background:rgba(255,255,255,.62);
+  border-color:color-mix(in srgb,var(--accent) 42%,rgba(255,255,255,.7));
+  box-shadow:0 10px 26px rgba(16,40,61,.20),inset 0 1px 0 rgba(255,255,255,.85)}
+/* vidro escuro translúcido: gradientes (o fundo já é cor -> preto) */
+html[data-theme^="grad-"] #current-lesson-arrow{
+  background:rgba(0,0,0,.42);
+  border-color:color-mix(in srgb,var(--accent) 50%,rgba(255,255,255,.22))}
+html[data-theme="grad-ceu"] #current-lesson-arrow{
+  background:rgba(255,255,255,.58)}
+/* AMOLED: discreto sobre preto, sem brilho excessivo */
+html[data-theme="amoled"] #current-lesson-arrow{
+  background:rgba(10,10,10,.66);
+  border-color:color-mix(in srgb,var(--accent) 55%,#26262b);
+  box-shadow:0 8px 20px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06)}
+/* reserva sem backdrop-filter: fundo mais fechado, legível igual */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #current-lesson-arrow{background:color-mix(in srgb,var(--card) 94%,transparent)}
+  html[data-theme="light"] #current-lesson-arrow,
+  html[data-theme="grad-ceu"] #current-lesson-arrow{background:rgba(255,255,255,.94)}
+  html[data-theme^="grad-"] #current-lesson-arrow{background:rgba(0,0,0,.78)}
+  html[data-theme="grad-ceu"] #current-lesson-arrow{background:rgba(255,255,255,.92)}
+  html[data-theme="amoled"] #current-lesson-arrow{background:rgba(10,10,10,.94)}
+}
+body.reduce-motion #current-lesson-arrow,
+body.reduce-motion #current-lesson-arrow svg{transition:none}
+@media (prefers-reduced-motion: reduce){
+  #current-lesson-arrow,#current-lesson-arrow svg{transition:none}}
+body.auth-gated #current-lesson-arrow{visibility:hidden}
+
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -2714,7 +2776,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.19 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.20 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -3011,7 +3073,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.19 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.20 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3115,7 +3177,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.19</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.20</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4697,7 +4759,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.19 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.20 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -12400,7 +12462,91 @@ window.downloadClassicPdf=downloadClassicPdf;
 window.jumpClassicMeasure=jumpClassicMeasure;
 })();
 
+
+/* ===================== 1.1.1.20: setinha para a lição atual =====================
+   Botão flutuante discreto no centro da tela principal (Trilha), com
+   vidro fosco por tema (CSS). Aparece ao abrir o app se a lição atual
+   não estiver visível e quando o aluno rola para longe dela; some ao
+   chegar nela. Se a lição atual ficar ACIMA (aluno rolou para baixo
+   além dela), a seta inverte para cima — mais útil que sumir, e nunca
+   cobre a lição atual, o botão Pix (canto direito) nem a barra de abas
+   (fica acima dela). Só na Trilha: some em lição, gravação, estante,
+   login, splash, modais e outras abas. */
+/*1120-pure-start*/
+function currentLessonArrowState(st){
+  if(!st||st.view!=="path"||st.authGated||st.modalOpen||st.splashVisible||
+     !st.hasNode)return {show:false,dir:"down"};
+  var vh=st.viewportH||0;
+  /* zona confortável: abaixo do cabeçalho fixo e acima da barra de
+     abas/setinha — dentro dela, a lição atual está visível: some. */
+  var topZone=st.topZone!=null?st.topZone:120;
+  var bottomZone=vh-(st.bottomZone!=null?st.bottomZone:118);
+  if(st.rectBottom>topZone&&st.rectTop<bottomZone)
+    return {show:false,dir:"down"};
+  if(st.rectTop>=bottomZone)return {show:true,dir:"down"};
+  return {show:true,dir:"up"};
+}
+/*1120-pure-end*/
+(function(){
+  var btn=document.createElement("button");
+  btn.id="current-lesson-arrow"; btn.type="button";
+  btn.setAttribute("aria-label","Ir para a lição atual");
+  btn.title="Ir para a lição atual";
+  btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    +'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" '
+    +'aria-hidden="true"><path d="M12 4v15"/><path d="M5.5 13.5 12 20l6.5-6.5"/></svg>';
+  document.body.appendChild(btn);
+  var rafPending=false;
+  function update(){
+    rafPending=false;
+    var splash=document.getElementById("splash");
+    var viewEl=document.querySelector(".view.active");
+    var node=document.getElementById("current-node");
+    var rect=node?node.getBoundingClientRect():null;
+    var st=currentLessonArrowState({
+      view:viewEl?viewEl.id.replace("view-",""):"",
+      authGated:document.body.classList.contains("auth-gated"),
+      modalOpen:!!document.querySelector(
+        "#modal-root .modal-bg, #modal-root .stand, .streak-overlay, .section-overlay"),
+      splashVisible:!!(splash&&!splash.classList.contains("splash-out")),
+      hasNode:!!node,
+      rectTop:rect?rect.top:0, rectBottom:rect?rect.bottom:0,
+      viewportH:window.innerHeight||document.documentElement.clientHeight||0
+    });
+    btn.classList.toggle("show",st.show);
+    btn.classList.toggle("up",st.show&&st.dir==="up");
+    btn.setAttribute("aria-hidden",st.show?"false":"true");
+    btn.tabIndex=st.show?0:-1;
+    return st;
+  }
+  function schedule(){
+    if(rafPending)return; rafPending=true;
+    if(window.requestAnimationFrame)requestAnimationFrame(update);
+    else setTimeout(update,16);
+  }
+  btn.addEventListener("click",function(){
+    var node=document.getElementById("current-node");
+    if(!node)return;
+    var reduced=(typeof S!=="undefined"&&!!S.reduceMotion)||
+      (window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+    node.scrollIntoView({block:"center",behavior:reduced?"auto":"smooth"});
+    /* some ao chegar: a rolagem dispara update; rede de segurança
+       para rolagem instantânea/sem evento */
+    setTimeout(update,reduced?60:650);
+  });
+  window.addEventListener("scroll",schedule,{passive:true});
+  window.addEventListener("resize",schedule);
+  window.addEventListener("orientationchange",schedule);
+  document.addEventListener("click",function(){setTimeout(update,60);},true);
+  /* acompanha abertura, troca de aba, login e modais sem custo relevante
+     (mesmo padrão do botão Pix) */
+  setInterval(update,600);
+  window.__ccArrow1120={state:currentLessonArrowState,update:update,btn:btn};
+  update();
+})();
+
 </script>
+
 
 <script>
 if ("serviceWorker" in navigator) {
