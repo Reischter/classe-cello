@@ -1596,6 +1596,7 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
           acc:Math.max((cur&&cur.acc)||0,e.acc||0)};});});
   /* hinário/favoritos */
   const lc=syncIsObj(local.ccb)?local.ccb:{}, cc=syncIsObj(cloud.ccb)?cloud.ccb:{};
+  out.classicFav=syncUnionMap(local.classicFav,cloud.classicFav);
   out.ccb={fav:syncUnionMap(lc.fav,cc.fav),done:syncUnionMap(lc.done,cc.done),
     titles:Object.assign({},syncClone(older.ccb&&older.ccb.titles||{}),
       syncClone(newer.ccb&&newer.ccb.titles||{}))};
@@ -2713,7 +2714,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.18 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -3010,7 +3011,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.18 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3114,7 +3115,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.17</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.18</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4696,7 +4697,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.18 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -11633,6 +11634,749 @@ function supportFabVisible(st){
   document.addEventListener("click",function(){
     setTimeout(updateSupportFab,60);},true);
   updateSupportFab();
+})();
+
+
+/* ===================== 1.1.1.18: Músicas clássicas completas =====================
+   Nova sub-aba "Músicas clássicas" dentro de Partituras, ao lado de
+   "Exercícios", com busca por nome valendo nas duas. Obras em domínio
+   público, arranjo próprio para violoncelo solo (Canon: melodia completa
+   do violino I uma oitava abaixo + baixo ostinato em pauta própria;
+   Bach: Prelúdio BWV 1007 integral, como escrito para violoncelo).
+   Repertório livre: sem XP de lição, sem travar a trilha. */
+(function(){
+"use strict";
+/* ---------- dados: "NotaOitava:duração" (tempos de semínima) ----------
+   R = pausa; acorde = notas ligadas por +; sufixos: ^ talão, v ponta,
+   /n dedilhado. Compassos separados por | dentro de cada seção. */
+const CLASSICS=[{"id": "canon-em-re", "title": "Canon em Ré maior", "composer": "Johann Pachelbel (1653–1706)", "keywords": "canon pachelbel casamento ostinato", "difficulty": "Intermediário", "keyName": "Ré maior", "keySharps": 2, "timeNum": 4, "timeDen": 4, "beatsPerBar": 4, "tempo": 56, "twoStaff": true, "tip": "Comece só pelo baixo ostinato (Ré–Lá–Si–Fá#–Sol–Ré–Sol–Lá), arco longo no talão. Depois toque a melodia, variação por variação, sem pressa: as fusas e os saltos de oitava vêm por último.", "arrangement": "Arranjo para violoncelo solo: a melodia completa do violino I, uma oitava abaixo, na pauta de cima; o baixo ostinato original, na pauta de baixo. Toque a melodia; use o baixo para estudar a harmonia ou tocar com um colega. Armadura de Ré maior: Fá# e Dó#.", "sections": [{"label": "Introdução — baixo ostinato", "mel": "R:4 | R:4", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 1 — semínimas", "mel": "F#4:1:^ E4:1 D4:1 C#4:1 | B3:1 A3:1 B3:1 C#4:1 | D4:1 C#4:1 B3:1 A3:1 | G3:1 F#3:1 G3:1 E3:1", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 2 — colcheias", "mel": "D3:0.5:^ F#3:0.5 A3:0.5 G3:0.5 F#3:0.5 D3:0.5 F#3:0.5 E3:0.5 | D3:0.5 B2:0.5 D3:0.5 A3:0.5 G3:0.5 B3:0.5 A3:0.5 G3:0.5 | F#3:0.5 D3:0.5 E3:0.5 C#4:0.5 D4:0.5 F#4:0.5 A4:0.5 A3:0.5 | B3:0.5 G3:0.5 A3:0.5 F#3:0.5 D3:0.5 D4:0.5 D4:0.5 C#4:0.5", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 3 — semicolcheias", "mel": "D4:0.25:^ C#4:0.25 D4:0.25 D3:0.25 C#3:0.25 A3:0.25 E3:0.25 F#3:0.25 D3:0.25 D4:0.25 C#4:0.25 B3:0.25 C#4:0.25 F#4:0.25 A4:0.25 B4:0.25 | G4:0.25 F#4:0.25 E4:0.25 G4:0.25 F#4:0.25 E4:0.25 D4:0.25 C#4:0.25 B3:0.25 A3:0.25 G3:0.25 F#3:0.25 E3:0.25 G3:0.25 F#3:0.25 E3:0.25 | D3:0.25 E3:0.25 F#3:0.25 G3:0.25 A3:0.25 E3:0.25 A3:0.25 G3:0.25 F#3:0.25 B3:0.25 A3:0.25 G3:0.25 A3:0.25 G3:0.25 F#3:0.25 E3:0.25 | D3:0.25 B2:0.25 B3:0.25 C#4:0.25 D4:0.25 C#4:0.25 B3:0.25 A3:0.25 G3:0.25 F#3:0.25 E3:0.25 B3:0.25 A3:0.25 B3:0.25 A3:0.25 G3:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 4 — saltos", "mel": "F#3:0.5:^ F#4:0.5 E4:1 D4:1 F#4:1 | B4:1 A4:1 B4:1 C#5:1 | D5:1 C#5:1 B4:1 A4:1 | G4:1 F#4:1 G4:1 E4:1", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 5 — fusas", "mel": "F#4:0.125:^ E4:0.125 D4:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E4:0.125 D4:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D4:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 | B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G2:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 | D4:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#4:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B3:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A3:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 | G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G2:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G2:0.125 F#2:0.125 G3:0.125 F#3:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G2:0.125 E3:0.125 D3:0.125 C#3:0.125 B2:0.125 A2:0.125 G2:0.125 F#2:0.125 E2:0.125", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 6 — staccato", "mel": "F#4:0.5:^ R:0.5 E4:0.5 R:0.5 D4:0.5 R:0.5 C#4:0.5 R:0.5 | B3:0.5 R:0.5 A3:0.5 R:0.5 G3:0.5 R:0.5 B3:0.5 R:0.5 | D4:0.5 R:0.5 C#4:0.5 R:0.5 B3:0.5 R:0.5 A3:0.5 R:0.5 | G3:0.5 R:0.5 F#3:0.5 R:0.5 G3:0.5 R:0.5 E3:0.5 R:0.5", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 7 — bordaduras", "mel": "F#4:0.25:^ G4:0.25 F#4:0.25 E4:0.25 E4:0.25 F#4:0.25 E4:0.25 D4:0.25 D4:0.25 E4:0.25 D4:0.25 C#4:0.25 C#4:0.25 D4:0.25 C#4:0.25 B3:0.25 | B3:0.25 C#4:0.25 B3:0.25 A3:0.25 A3:0.25 B3:0.25 A3:0.25 B3:0.25 B3:0.25 C#4:0.25 B3:0.25 C#4:0.25 C#4:0.25 D4:0.25 C#4:0.25 D4:0.25 | D4:0.25 E4:0.25 D4:0.25 C#4:0.25 C#4:0.25 D4:0.25 C#4:0.25 B3:0.25 B3:0.25 C#4:0.25 B3:0.25 A3:0.25 A3:0.25 B3:0.25 A3:0.25 G3:0.25 | G3:0.25 A3:0.25 G3:0.25 F#3:0.25 F#3:0.25 G3:0.25 F#3:0.25 G3:0.25 G3:0.25 A3:0.25 G3:0.25 E3:0.25 E3:0.25 F#3:0.25 E3:0.25 D3:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 8 — notas repetidas (1/2)", "mel": "F#4:0.25:^ F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 F#4:0.25 | E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 E4:0.25 | D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 D4:0.25 | C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 8 — notas repetidas (2/2)", "mel": "B3:0.25:^ B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 | A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 A3:0.25 | B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 B3:0.25 | C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25 C#4:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 9 — ritmo pontuado", "mel": "F#4:0.75:^ E4:0.25 E4:0.75 D4:0.25 D4:0.75 C#4:0.25 C#4:0.75 B3:0.25 | B3:0.75 A3:0.25 A3:0.75 G3:0.25 G3:0.75 B3:0.25 B3:0.75 D4:0.25 | D4:0.75 C#4:0.25 C#4:0.75 B3:0.25 B3:0.75 A3:0.25 A3:0.75 G3:0.25 | G3:0.75 F#3:0.25 F#3:0.75 G3:0.25 G3:0.75 E3:0.25 E3:0.75 D3:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 10 — pontuado com bordadura", "mel": "F#4:0.75:^ G4:0.25 E4:0.75 F#4:0.25 D4:0.75 E4:0.25 C#4:0.75 D4:0.25 | B3:0.75 C#4:0.25 A3:0.75 B3:0.25 G3:0.75 A3:0.25 B3:0.75 C#4:0.25 | D4:0.75 E4:0.25 C#4:0.75 D4:0.25 B3:0.75 C#4:0.25 A3:0.75 B3:0.25 | G3:0.75 A3:0.25 F#3:0.75 G3:0.25 G3:0.75 A3:0.25 E3:0.75 F#3:0.25", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 11 — síncope", "mel": "F#4:1.5:^ E4:0.5 D4:1.5 C#4:0.5 | B3:1.5 A3:0.5 G3:1.5 B3:0.5 | D4:1.5 C#4:0.5 B3:1.5 A3:0.5 | G3:1.5 F#3:0.5 G3:1.5 E3:0.5", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Variação 12 — saltos de oitava", "mel": "F#3:0.5:^ F#4:0.5 E3:0.5 E4:0.5 D3:0.5 D4:0.5 C#3:0.5 C#4:0.5 | B2:0.5 B3:0.5 A2:0.5 A3:0.5 B2:0.5 B3:0.5 C#3:0.5 C#4:0.5 | D3:0.5 D4:0.5 C#3:0.5 C#4:0.5 B2:0.5 B3:0.5 A2:0.5 A3:0.5 | G2:0.5 G3:0.5 F#2:0.5 F#3:0.5 G2:0.5 G3:0.5 E2:0.5 E3:0.5 | F#3:0.5 F#4:0.5 E3:0.5 E4:0.5 D3:0.5 D4:0.5 C#3:0.5 C#4:0.5 | B2:0.5 B3:0.5 A2:0.5 A3:0.5 B2:0.5 B3:0.5 C#3:0.5 C#4:0.5", "bass": "D3:1:^ A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1 | D3:1 A2:1 B2:1 F#2:1 | G2:1 D2:1 G2:1 A2:1"}, {"label": "Final", "mel": "D4:1:^ R:3", "bass": "D3:1:^ R:3"}]}, {"id": "bach-preludio-suite-1", "title": "Prelúdio da Suíte nº 1", "composer": "J. S. Bach (1685–1750)", "keywords": "bach preludio suite violoncelo bwv 1007 arpejo", "difficulty": "Intermediário", "keyName": "Sol maior", "keySharps": 1, "timeNum": 4, "timeDen": 4, "beatsPerBar": 4, "tempo": 66, "tip": "Arpejos em semicolcheias: deixe as cordas soarem, troque de corda pelo cotovelo e pense em grupos de quatro. Estude compasso a compasso com o áudio devagar antes de ligar a peça inteira.", "arrangement": "O Prelúdio completo, como escrito para violoncelo solo (42 compassos), em Sol maior. Começa Sol–Ré–Si–Lá–Si–Ré–Si–Ré e termina no acorde de Sol maior.", "sections": [{"label": "Compassos 1–7", "mel": "G2:0.25:^ D3:0.25 B3:0.25 A3:0.25 B3:0.25 D3:0.25 B3:0.25 D3:0.25 G2:0.25 D3:0.25 B3:0.25 A3:0.25 B3:0.25 D3:0.25 B3:0.25 D3:0.25 | G2:0.25 E3:0.25 C4:0.25 B3:0.25 C4:0.25 E3:0.25 C4:0.25 E3:0.25 G2:0.25 E3:0.25 C4:0.25 B3:0.25 C4:0.25 E3:0.25 C4:0.25 E3:0.25 | G2:0.25 F#3:0.25 C4:0.25 B3:0.25 C4:0.25 F#3:0.25 C4:0.25 F#3:0.25 G2:0.25 F#3:0.25 C4:0.25 B3:0.25 C4:0.25 F#3:0.25 C4:0.25 F#3:0.25 | G2:0.25 G3:0.25 B3:0.25 A3:0.25 B3:0.25 G3:0.25 B3:0.25 G3:0.25 G2:0.25 G3:0.25 B3:0.25 A3:0.25 B3:0.25 G3:0.25 B3:0.25 F#3:0.25 | G2:0.25 E3:0.25 B3:0.25 A3:0.25 B3:0.25 G3:0.25 F#3:0.25 G3:0.25 E3:0.25 G3:0.25 F#3:0.25 G3:0.25 B2:0.25 D3:0.25 C#3:0.25 B2:0.25 | C#3:0.25 G3:0.25 A3:0.25 G3:0.25 A3:0.25 G3:0.25 A3:0.25 G3:0.25 C3:0.25 G3:0.25 A3:0.25 G3:0.25 A3:0.25 G3:0.25 A3:0.25 G3:0.25 | F#3:0.25 A3:0.25 D4:0.25 C#4:0.25 D4:0.25 A3:0.25 G3:0.25 A3:0.25 F#3:0.25 A3:0.25 G3:0.25 A3:0.25 D3:0.25 F#3:0.25 E3:0.25 D3:0.25"}, {"label": "Compassos 8–14", "mel": "E2:0.25:^ B2:0.25 G3:0.25 F#3:0.25 G3:0.25 B2:0.25 G3:0.25 B2:0.25 E2:0.25 B2:0.25 G3:0.25 F#3:0.25 G3:0.25 B2:0.25 G3:0.25 B2:0.25 | E2:0.25 C#3:0.25 D3:0.25 E3:0.25 D3:0.25 C3:0.25 B2:0.25 A2:0.25 G3:0.25 F#3:0.25 E3:0.25 D3:0.25 C#3:0.25 B2:0.25 A2:0.25 G2:0.25 | F#3:0.25 E3:0.25 D3:0.25 D4:0.25 A3:0.25 D4:0.25 F#3:0.25 A3:0.25 D3:0.25 E3:0.25 F#3:0.25 A3:0.25 G3:0.25 F#3:0.25 E3:0.25 D3:0.25 | G#2:0.25 D3:0.25 F3:0.25 E3:0.25 F3:0.25 D3:0.25 G3:0.25 D3:0.25 B2:0.25 D3:0.25 F3:0.25 E3:0.25 F3:0.25 D3:0.25 G3:0.25 D3:0.25 | C3:0.25 E3:0.25 A3:0.25 B3:0.25 C4:0.25 A3:0.25 E3:0.25 D3:0.25 C3:0.25 E3:0.25 A3:0.25 B3:0.25 C4:0.25 A3:0.25 F#3:0.25 E3:0.25 | Eb3:0.25 F#3:0.25 D3:0.25 F#3:0.25 A3:0.25 F#3:0.25 A3:0.25 F#3:0.25 Eb3:0.25 F#3:0.25 D3:0.25 F#3:0.25 A3:0.25 F#3:0.25 A3:0.25 F#3:0.25 | G3:0.25 F#3:0.25 E3:0.25 G3:0.25 F#3:0.25 G3:0.25 A3:0.25 F#3:0.25 G3:0.25 F#3:0.25 E3:0.25 D3:0.25 C3:0.25 B2:0.25 A2:0.25 G2:0.25"}, {"label": "Compassos 15–21", "mel": "F#2:0.25:^ C3:0.25 D3:0.25 C3:0.25 D3:0.25 C3:0.25 D3:0.25 C3:0.25 F#2:0.25 C3:0.25 D3:0.25 C3:0.25 D3:0.25 C3:0.25 D3:0.25 C3:0.25 | G2:0.25 B2:0.25 F3:0.25 E3:0.25 F3:0.25 B2:0.25 F3:0.25 B2:0.25 G2:0.25 B2:0.25 F3:0.25 E3:0.25 F3:0.25 B2:0.25 F3:0.25 B2:0.25 | G2:0.25 C3:0.25 E3:0.25 D3:0.25 E3:0.25 C3:0.25 E3:0.25 C3:0.25 G2:0.25 C3:0.25 E3:0.25 D3:0.25 E3:0.25 C3:0.25 E3:0.25 C3:0.25 | G2:0.25 F#3:0.25 C4:0.25 B3:0.25 C4:0.25 F#3:0.25 C4:0.25 F#3:0.25 G2:0.25 F#3:0.25 C4:0.25 B3:0.25 C4:0.25 F#3:0.25 C4:0.25 F#3:0.25 | G2:0.25 D3:0.25 B3:0.25 A3:0.25 B3:0.25 G3:0.25 F#3:0.25 E3:0.25 D3:0.25 C3:0.25 B2:0.25 A2:0.25 G2:0.25 F#2:0.25 E2:0.25 D2:0.25 | C#2:0.25 A2:0.25 E3:0.25 F#3:0.25 G3:0.25 E3:0.25 F#3:0.25 G3:0.25 C2:0.25 A2:0.25 E3:0.25 F#3:0.25 G3:0.25 E3:0.25 F#3:0.25 G3:0.25 | C2:0.25 A2:0.25 D3:0.25 E3:0.25 F#3:0.25 D3:0.25 E3:0.25 F#3:0.25 C2:0.25 A2:0.25 D3:0.25 E3:0.25 F#3:0.25 D3:0.25 E3:0.25 F#3:0.25"}, {"label": "Compassos 22–28", "mel": "C2:0.25:^ A2:0.25 D3:0.25 F#3:0.25 A3:0.25 C#4:0.25 D4:0.5 D4:0.25 A2:0.25 B2:0.25 C3:0.25 D3:0.25 E3:0.25 F#3:0.25 G3:0.25 | A3:0.25 F#3:0.25 D3:0.25 E3:0.25 F#3:0.25 G3:0.25 A3:0.25 B3:0.25 C4:0.25 A3:0.25 F#3:0.25 G3:0.25 A3:0.25 B3:0.25 C4:0.25 D4:0.25 | Eb4:0.25 B3:0.25 D4:0.25 C#4:0.25 D4:0.25 D4:0.25 C4:0.25 B3:0.25 C4:0.25 C4:0.25 A3:0.25 F#3:0.25 E3:0.25 D3:0.25 A2:0.25 B2:0.25 | D2:0.25 A2:0.25 D3:0.25 F#3:0.25 A3:0.25 B3:0.25 C4:0.25 A3:0.25 B3:0.25 G3:0.25 D3:0.25 C3:0.25 B2:0.25 G2:0.25 A2:0.25 B2:0.25 | D2:0.25 G2:0.25 B2:0.25 D3:0.25 G3:0.25 A3:0.25 B3:0.25 G3:0.25 C#4:0.25 Bb3:0.25 A3:0.25 B3:0.25 B3:0.25 A3:0.25 G#3:0.25 A3:0.25 | A3:0.25 G3:0.25 F#3:0.25 G3:0.25 G3:0.25 E3:0.25 C#3:0.25 B2:0.25 A2:0.25 C3:0.25 E3:0.25 G3:0.25 A3:0.25 C#4:0.25 D4:0.25 C4:0.25 | D4:0.25 A3:0.25 F#3:0.25 E3:0.25 F#3:0.25 A3:0.25 D3:0.25 F#3:0.25 A2:0.25 D3:0.25 C#3:0.25 B2:0.25 A2:0.25 G2:0.25 F#2:0.25 E2:0.25"}, {"label": "Compassos 29–35", "mel": "D2:0.5:^ C4:0.25 B3:0.25 A3:0.25 G3:0.25 F#3:0.25 E3:0.25 D3:0.25 C3:0.25 B2:0.25 A2:0.25 G2:0.25 F#2:0.25 E2:0.25 D2:0.25 | C3:0.25 B2:0.25 A2:0.25 G2:0.25 F#2:0.25 E2:0.25 D2:0.25 C2:0.25 B2:0.25 A2:0.25 G2:0.25 F#2:0.25 E2:0.25 D2:0.25 C2:0.25 B2:0.25 | A2:0.25 G3:0.25 F#3:0.25 E3:0.25 F#3:0.25 A3:0.25 D3:0.25 A3:0.25 E3:0.25 A3:0.25 F#3:0.25 A3:0.25 G3:0.25 A3:0.25 E3:0.25 A3:0.25 | F#3:0.25 A3:0.25 D3:0.25 A3:0.25 G3:0.25 A3:0.25 E3:0.25 A3:0.25 F#3:0.25 A3:0.25 D3:0.25 A3:0.25 G3:0.25 A3:0.25 E3:0.25 A3:0.25 | F#3:0.25 A3:0.25 D3:0.25 A3:0.25 E3:0.25 A3:0.25 F#3:0.25 A3:0.25 G3:0.25 A3:0.25 A3:0.25 A3:0.25 B3:0.25 A3:0.25 D4:0.25 A3:0.25 | A3:0.25 A3:0.25 B3:0.25 A3:0.25 C4:0.25 A3:0.25 D4:0.25 A3:0.25 B3:0.25 A3:0.25 C4:0.25 A3:0.25 D4:0.25 A3:0.25 B3:0.25 A3:0.25 | C4:0.25 A3:0.25 B3:0.25 A3:0.25 C4:0.25 A3:0.25 A3:0.25 A3:0.25 B3:0.25 A3:0.25 A3:0.25 A3:0.25 B3:0.25 A3:0.25 G3:0.25 A3:0.25"}, {"label": "Compassos 36–42", "mel": "A3:0.25:^ A3:0.25 G3:0.25 A3:0.25 A3:0.25 A3:0.25 F#3:0.25 A3:0.25 G3:0.25 A3:0.25 F#3:0.25 A3:0.25 G3:0.25 A3:0.25 E3:0.25 A3:0.25 | F#3:0.25 A3:0.25 D3:0.25 E3:0.25 F3:0.25 D3:0.25 F#3:0.25 D3:0.25 G3:0.25 D3:0.25 G#3:0.25 D3:0.25 A3:0.25 D3:0.25 Bb3:0.25 D3:0.25 | B3:0.25 D3:0.25 C4:0.25 D3:0.25 C#4:0.25 D3:0.25 D4:0.25 D3:0.25 Eb4:0.25 D3:0.25 E4:0.25 D3:0.25 F4:0.25 D3:0.25 F#4:0.25 D3:0.25 | G4:0.25 B3:0.25 D4:0.25 B3:0.25 G4:0.25 B3:0.25 G4:0.25 B3:0.25 G4:0.25 B3:0.25 D4:0.25 B3:0.25 G4:0.25 B3:0.25 G4:0.25 B3:0.25 | G4:0.25 A3:0.25 D4:0.25 A3:0.25 G4:0.25 A3:0.25 G4:0.25 A3:0.25 G4:0.25 A3:0.25 D4:0.25 A3:0.25 G4:0.25 A3:0.25 G4:0.25 A3:0.25 | F#4:0.25 C4:0.25 D4:0.25 C4:0.25 F#4:0.25 C4:0.25 F#4:0.25 C4:0.25 F#4:0.25 C4:0.25 D4:0.25 C4:0.25 F#4:0.25 C4:0.25 F#4:0.25 C4:0.25 | G2:0.5 B2:0.25 D3:0.25 G4:3"}]}, {"id": "ode-a-alegria", "title": "Ode à Alegria", "composer": "L. v. Beethoven (1770–1827)", "keywords": "ode alegria beethoven nona sinfonia hino", "difficulty": "Iniciante", "keyName": "Ré maior", "keySharps": 2, "timeNum": 4, "timeDen": 4, "beatsPerBar": 4, "tempo": 80, "tip": "Fraseado cantabile, arco inteiro nas notas longas e vibrato onde der. É a melodia da 9ª Sinfonia, completa nas duas frases.", "arrangement": "Tema completo (16 compassos) em Ré maior, na região média do violoncelo. Armadura: Fá# e Dó#.", "sections": [{"label": "Tema completo", "mel": "F#4:1:^ F#4:1 G4:1 A4:1 | A4:1 G4:1 F#4:1 E4:1 | D4:1 D4:1 E4:1 F#4:1 | F#4:1.5 E4:0.5 E4:2 | F#4:1 F#4:1 G4:1 A4:1 | A4:1 G4:1 F#4:1 E4:1 | D4:1 D4:1 E4:1 F#4:1 | E4:1.5 D4:0.5 D4:2 | E4:1 E4:1 F#4:1 D4:1 | E4:1 F#4:0.5 G4:0.5 F#4:1 D4:1 | E4:1 F#4:0.5 G4:0.5 F#4:1 E4:1 | D4:1 E4:1 A3:2 | F#4:1 F#4:1 G4:1 A4:1 | A4:1 G4:1 F#4:1 E4:1 | D4:1 D4:1 E4:1 F#4:1 | E4:1.5 D4:0.5 D4:2"}]}, {"id": "minueto-em-sol", "title": "Minueto em Sol maior", "composer": "Christian Petzold (1677–1733), BWV Anh. 114", "keywords": "minueto sol bach petzold anna magdalena", "difficulty": "Iniciante", "keyName": "Sol maior", "keySharps": 1, "timeNum": 3, "timeDen": 4, "beatsPerBar": 3, "tempo": 108, "tip": "Dança em três: conte 1-2-3 em cada compasso, arco leve nas colcheias. Repita os compassos 1–16 e depois 17–32, como na forma original.", "arrangement": "Melodia completa dos 32 compassos (duas seções de 16, com repetição de cada uma), uma oitava abaixo do original para teclado. Armadura de Sol maior: Fá#.", "sections": [{"label": "Primeira seção (repita)", "mel": "D4:1.0:^ G3:0.5 A3:0.5 B3:0.5 C4:0.5 | D4:1.0 G3:1.0 G3:1.0 | E4:1.0 C4:0.5 D4:0.5 E4:0.5 F#4:0.5 | G4:1.0 G3:1.0 G3:1.0 | C4:1.0 D4:0.5 C4:0.5 B3:0.5 A3:0.5 | B3:1.0 C4:0.5 B3:0.5 A3:0.5 G3:0.5 | F#3:1.0 G3:0.5 A3:0.5 B3:0.5 G3:0.5 | A3:3.0 | D4:1.0 G3:0.5 A3:0.5 B3:0.5 C4:0.5 | D4:1.0 G3:1.0 G3:1.0 | E4:1.0 C4:0.5 D4:0.5 E4:0.5 F#4:0.5 | G4:1.0 G3:1.0 G3:1.0 | C4:1.0 D4:0.5 C4:0.5 B3:0.5 A3:0.5 | B3:1.0 C4:0.5 B3:0.5 A3:0.5 G3:0.5 | A3:1.0 B3:0.5 A3:0.5 G3:0.5 F#3:0.5 | G3:3.0"}, {"label": "Segunda seção (repita)", "mel": "B4:1.0:^ G4:0.5 A4:0.5 B4:0.5 G4:0.5 | A4:1.0 D4:0.5 E4:0.5 F#4:0.5 D4:0.5 | G4:1.0 E4:0.5 F#4:0.5 G4:0.5 D4:0.5 | C#4:1.0 B3:0.5 C#4:0.5 A3:1.0 | A3:0.5 B3:0.5 C#4:0.5 D4:0.5 E4:0.5 F#4:0.5 | G4:1.0 F#4:1.0 E4:1.0 | F#4:1.0 A3:1.0 C#4:1.0 | D4:3.0 | D4:1.0 G3:0.5 F#3:0.5 G3:1.0 | E4:1.0 G3:0.5 F#3:0.5 G3:1.0 | D4:1.0 C4:1.0 B3:1.0 | A3:1.0 G3:0.5 F#3:0.5 G3:0.5 A3:0.5 | D3:0.5 E3:0.5 F#3:0.5 G3:0.5 A3:0.5 B3:0.5 | C4:1.0 B3:1.0 A3:1.0 | B3:1.0 D4:1.0 G3:0.5 F#3:0.5 | G3:3.0"}]}, {"id": "danubio-azul", "title": "Danúbio Azul — Valsa nº 1", "composer": "Johann Strauss II (1825–1899)", "keywords": "danubio azul strauss valsa viena", "difficulty": "Intermediário", "keyName": "Ré maior", "keySharps": 2, "timeNum": 3, "timeDen": 4, "beatsPerBar": 3, "tempo": 132, "tip": "Valsa vienense: primeiro tempo com peso no talão, os outros dois leves. As pausas fazem parte da respiração da frase — não as encurte.", "arrangement": "O tema completo da primeira valsa (16 compassos), em Ré maior, uma oitava abaixo da linha aguda original. Armadura: Fá# e Dó#.", "sections": [{"label": "Tema da Valsa nº 1", "mel": "D3:1:^ F#3:1 A3:1 | A3:1 R:1 A4:1 | A4:1 R:1 F#4:1 | F#4:1 R:1 D3:1 | D3:1 F#3:1 A3:1 | A3:1 R:1 A4:1 | A4:1 R:1 G4:1 | G4:1 R:1 C#3:1 | C#3:1 E3:1 B3:1 | B3:1 R:1 B4:1 | B4:1 R:1 G4:1 | G4:1 R:1 C#3:1 | C#3:1 E3:1 B3:1 | B3:1 R:1 B4:1 | B4:1 R:1 F#4:1 | F#4:3"}]}];
+
+/* ---------- parser ---------- */
+const BASE={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const LIDX={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
+const PT={C:"Dó",D:"Ré",E:"Mi",F:"Fá",G:"Sol",A:"Lá",B:"Si"};
+function parseNote(tok){
+  const m=tok.match(/^([A-G])(#|b|n)?(-?\d+)$/);
+  if(!m)throw new Error("nota inválida: "+tok);
+  const acc=m[2]==="#"?1:m[2]==="b"?-1:0;
+  const oct=parseInt(m[3],10);
+  return {letter:m[1],acc:acc,accMark:m[2]||"",oct:oct,
+    midi:(oct+1)*12+BASE[m[1]]+acc,
+    dia:oct*7+LIDX[m[1]],
+    name:PT[m[1]]+(m[2]==="#"?"#":m[2]==="b"?"♭":"")};
+}
+function parseEvents(str,voice,measureNo,startBeat){
+  const out=[]; let beat=startBeat;
+  String(str||"").trim().split(/\s+/).filter(Boolean).forEach(function(tok){
+    const parts=tok.split(":");
+    const dur=parseFloat(parts[1]);
+    let suffix=parts[2]||"";
+    const ev={dur:dur,voice:voice,measure:measureNo,start:beat,
+      bow:suffix.indexOf("^")>=0?"talao":suffix.indexOf("v")>=0?"ponta":"",
+      fing:(suffix.match(/\/([0-4])/)||[])[1]||"",
+      notes:parts[0]==="R"?[]:parts[0].split("+").map(parseNote)};
+    out.push(ev); beat+=dur;
+  });
+  return {events:out,endBeat:beat};
+}
+function classicMeasures(pc){
+  if(pc._measures)return pc._measures;
+  const measures=[]; let beat=0;
+  pc.sections.forEach(function(sec){
+    const melBars=sec.mel.split("|").map(s=>s.trim()).filter(s=>s.length);
+    const bassBars=sec.bass?sec.bass.split("|").map(s=>s.trim()).filter(s=>s.length):[];
+    melBars.forEach(function(bar,i){
+      const no=measures.length+1;
+      const a=parseEvents(bar,"mel",no,beat);
+      let evs=a.events, end=a.endBeat;
+      if(bassBars.length){
+        const b=parseEvents(bassBars[i]||"R:"+pc.beatsPerBar,"bass",no,beat);
+        evs=evs.concat(b.events); end=Math.max(end,b.endBeat);
+      }
+      measures.push({no:no,section:sec.label,events:evs,
+        beats:pc.beatsPerBar,start:beat});
+      beat+=pc.beatsPerBar;
+    });
+  });
+  let idx=0;
+  measures.forEach(m=>m.events.forEach(ev=>{ev.idx=idx++;}));
+  pc._measures=measures; pc._totalBeats=beat;
+  return measures;
+}
+function classicStats(pc){
+  const ms=classicMeasures(pc);
+  let notes=0,events=0;
+  ms.forEach(m=>m.events.forEach(ev=>{events++;notes+=ev.notes.length;}));
+  return {measures:ms.length,events:events,notes:notes,
+    seconds:pc._totalBeats*60/pc.tempo};
+}
+function fmtDur(sec){
+  const m=Math.floor(sec/60),s=Math.round(sec%60);
+  return m+"min"+(s?String(s).padStart(2,"0")+"s":"");
+}
+
+/* ---------- layout em sistemas ---------- */
+function measureWeight(m){
+  return Math.max(150,m.events.length*34,m.beats*46);
+}
+function classicSystems(pc){
+  if(pc._systems)return pc._systems;
+  const ms=classicMeasures(pc), systems=[]; let cur=[],w=0;
+  ms.forEach(function(m){
+    const mw=measureWeight(m);
+    if(cur.length&&(w+mw>820||cur.length>=4)){systems.push(cur);cur=[];w=0;}
+    cur.push(m); w+=mw;
+  });
+  if(cur.length)systems.push(cur);
+  pc._systems=systems;
+  return systems;
+}
+/* posições x (largura lógica 1000) de compassos e eventos num sistema */
+function layoutSystem(pc,system,first){
+  const W=1000,left=first?168:128,right=26;
+  const weights=system.map(measureWeight);
+  const total=weights.reduce((a,b)=>a+b,0);
+  let x=left; const bars=[];
+  system.forEach(function(m,i){
+    const mw=(W-left-right)*weights[i]/total;
+    const evs=m.events.map(function(ev){
+      const inBar=ev.start-m.start;
+      const ex=x+16+(inBar+Math.min(ev.dur,1)/2)/m.beats*(mw-32);
+      return {ev:ev,x:ex};
+    });
+    bars.push({m:m,x:x,w:mw,evs:evs});
+    x+=mw;
+  });
+  return {W:W,left:left,bars:bars};
+}
+
+/* ---------- desenho SVG ---------- */
+const SHARP_ORDER=["F","C","G","D","A","E","B"];
+const FLAT_ORDER=["B","E","A","D","G","C","F"];
+const KEY_DIA={F:3*7+3,C:3*7+0,G:3*7+4,D:3*7+1,A:2*7+5,E:3*7+2,B:2*7+6};
+const KEY_DIA_FLAT={B:2*7+6,E:3*7+2,A:2*7+5,D:3*7+1,G:2*7+4,C:3*7+0,F:2*7+3};
+function keyAccidentals(pc){
+  const map={};
+  if(pc.keySharps)SHARP_ORDER.slice(0,pc.keySharps).forEach(l=>map[l]=1);
+  if(pc.keyFlats)FLAT_ORDER.slice(0,pc.keyFlats).forEach(l=>map[l]=-1);
+  return map;
+}
+function classicSystemSVG(pc,system,sysIdx,prefix,stand){
+  const first=sysIdx===0;
+  const lay=layoutSystem(pc,system,first);
+  const twoStaff=!!pc.twoStaff;
+  const gap=11, top=64;
+  const staffH=4*gap;
+  const top2=top+staffH+92;
+  const H=twoStaff?top2+staffH+58:top+staffH+58;
+  const ref=2*7+4; /* Sol2, linha de baixo da clave de fá */
+  const yFor=(dia,staffTop)=>staffTop+staffH-(dia-ref)*(gap/2);
+  const key=keyAccidentals(pc);
+  let s='<svg viewBox="0 0 '+lay.W+' '+H+'" width="100%" style="display:block" role="img" aria-label="Partitura de '+pc.title+'">';
+  const staves=twoStaff?[{top:top,label:"Melodia"},{top:top2,label:"Baixo ostinato"}]
+                       :[{top:top,label:""}];
+  staves.forEach(function(st){
+    for(let i=0;i<5;i++)
+      s+='<line x1="14" x2="'+(lay.W-14)+'" y1="'+(st.top+i*gap)+'" y2="'+(st.top+i*gap)+'" stroke="#33333a" stroke-width="1.3"/>';
+    s+='<text x="16" y="'+(st.top+3.4*gap)+'" font-size="46" fill="#1c1c1f">𝄢</text>';
+    let kx=58;
+    const order=pc.keySharps?SHARP_ORDER.slice(0,pc.keySharps)
+              :pc.keyFlats?FLAT_ORDER.slice(0,pc.keyFlats):[];
+    const diaMap=pc.keySharps?KEY_DIA:KEY_DIA_FLAT;
+    order.forEach(function(l){
+      s+='<text x="'+kx+'" y="'+(yFor(diaMap[l],st.top)+6)+'" font-size="21" fill="#1c1c1f">'
+        +(pc.keySharps?"♯":"♭")+'</text>';
+      kx+=15;
+    });
+    if(first){
+      const tx=kx+8;
+      s+='<text x="'+tx+'" y="'+(st.top+1.9*gap)+'" font-size="21" font-weight="800" fill="#1c1c1f" text-anchor="middle">'+pc.timeNum+'</text>';
+      s+='<text x="'+tx+'" y="'+(st.top+3.9*gap)+'" font-size="21" font-weight="800" fill="#1c1c1f" text-anchor="middle">'+pc.timeDen+'</text>';
+    }
+    if(st.label)
+      s+='<text x="14" y="'+(st.top-12)+'" font-size="13" font-weight="800" fill="#52525b">'+st.label+'</text>';
+  });
+  /* linhas de compasso + números */
+  lay.bars.forEach(function(bar,bi){
+    s+='<text x="'+(bar.x+4)+'" y="'+(top-16)+'" font-size="12" font-weight="700" fill="#a1a1aa">'+bar.m.no+'</text>';
+    if(bi>0)staves.forEach(function(st){
+      s+='<line x1="'+bar.x+'" x2="'+bar.x+'" y1="'+st.top+'" y2="'+(st.top+staffH)+'" stroke="#33333a" stroke-width="1.2"/>';
+    });
+  });
+  const lastBar=lay.bars[lay.bars.length-1];
+  const isLastSystem=sysIdx===classicSystems(pc).length-1;
+  staves.forEach(function(st){
+    const ex=lastBar.x+lastBar.w;
+    s+='<line x1="'+(ex-7)+'" x2="'+(ex-7)+'" y1="'+st.top+'" y2="'+(st.top+staffH)+'" stroke="#33333a" stroke-width="1.3"/>';
+    s+='<line x1="'+(ex-2)+'" x2="'+(ex-2)+'" y1="'+st.top+'" y2="'+(st.top+staffH)+'" stroke="#33333a" stroke-width="'+(isLastSystem?4.5:1.3)+'"/>';
+  });
+  /* notas */
+  const seenAcc={};
+  lay.bars.forEach(function(bar){
+    const barAcc={};
+    /* hastes primeiro para calcular feixes */
+    const placed=bar.evs.map(function(item){
+      const ev=item.ev;
+      const staffTop=(twoStaff&&ev.voice==="bass")?top2:top;
+      const up=twoStaff?ev.voice!=="bass"
+        :(!ev.notes.length||ev.notes[0].dia<=3*7+1);
+      return {ev:ev,x:item.x,staffTop:staffTop,up:up};
+    });
+    placed.forEach(function(p){
+      const ev=p.ev,x=p.x,staffTop=p.staffTop;
+      if(!ev.notes.length){
+        const glyph=ev.dur>=4?"𝄻":ev.dur>=2?"𝄼":ev.dur>=1?"𝄽":ev.dur>=0.5?"𝄾":"𝄿";
+        s+='<text x="'+x+'" y="'+(staffTop+3.1*gap)+'" font-size="30" fill="#1c1c1f" text-anchor="middle">'+glyph+'</text>';
+        return;
+      }
+      const ys=ev.notes.map(n=>yFor(n.dia,staffTop));
+      const yTop=Math.min.apply(null,ys),yBot=Math.max.apply(null,ys);
+      const stemLen=38;
+      const sx=p.up?x+8:x-8;
+      const stemEnd=p.up?yTop-stemLen:yBot+stemLen;
+      p.sx=sx;p.stemEnd=stemEnd;p.yTop=yTop;p.yBot=yBot;
+      ev.notes.forEach(function(n,ni){
+        const yy=ys[ni];
+        const steps=n.dia-ref;
+        for(let st2=-2;st2>=steps;st2-=2){
+          const ly=staffTop+staffH-st2*(gap/2);
+          s+='<line x1="'+(x-13)+'" x2="'+(x+13)+'" y1="'+ly+'" y2="'+ly+'" stroke="#33333a" stroke-width="1.3"/>';
+        }
+        for(let st2=10;st2<=steps;st2+=2){
+          const ly=staffTop+staffH-st2*(gap/2);
+          s+='<line x1="'+(x-13)+'" x2="'+(x+13)+'" y1="'+ly+'" y2="'+ly+'" stroke="#33333a" stroke-width="1.3"/>';
+        }
+        const accKey=n.letter+n.oct;
+        const inKey=key[n.letter]||0;
+        const current=barAcc[accKey]!==undefined?barAcc[accKey]:inKey;
+        if(n.acc!==current){
+          const sym=n.acc===1?"♯":n.acc===-1?"♭":"♮";
+          s+='<text x="'+(x-20)+'" y="'+(yy+6)+'" font-size="18" fill="#1c1c1f">'+sym+'</text>';
+          barAcc[accKey]=n.acc;
+        }
+        const open=ev.dur>=2;
+        s+='<ellipse id="'+prefix+'-'+ev.idx+(ni?'-'+ni:'')+'" class="sheet-note-head classic-head" data-open="'+(open?1:0)+'" data-ev="'+ev.idx+'" cx="'+x+'" cy="'+yy+'" rx="9" ry="6.4" fill="'+(open?"#ffffff":"#1c1c1f")+'" stroke="#1c1c1f" stroke-width="'+(open?2:0)+'" transform="rotate(-18 '+x+' '+yy+')"/>';
+      });
+      if(ev.dur<4)
+        s+='<line x1="'+sx+'" x2="'+sx+'" y1="'+(p.up?yBot:yTop)+'" y2="'+stemEnd+'" stroke="#1c1c1f" stroke-width="2"/>';
+      if([3,1.5,0.75,0.375].indexOf(ev.dur)>=0)
+        s+='<circle cx="'+(x+17)+'" cy="'+(ys[0]-3)+'" r="3" fill="#1c1c1f"/>';
+      /* nome da nota (ajuda de leitura, como nas lições) */
+      if(ev.notes.length===1)
+        s+='<text x="'+x+'" y="'+(staffTop+staffH+34)+'" font-size="11.5" font-weight="700" fill="#71717a" text-anchor="middle">'+ev.notes[0].name+'</text>';
+      if(ev.fing)
+        s+='<text x="'+x+'" y="'+(staffTop-26)+'" font-size="12" font-weight="800" fill="#52525b" text-anchor="middle">'+ev.fing+'</text>';
+      if(ev.bow){
+        const by=staffTop-46,bw=11,bh=15;
+        if(ev.bow==="talao")
+          s+='<path d="M '+(x-bw)+' '+(by+bh)+' L '+(x-bw)+' '+by+' L '+(x+bw)+' '+by+' L '+(x+bw)+' '+(by+bh)+'" fill="none" stroke="#18181b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
+        else
+          s+='<path d="M '+(x-bw)+' '+by+' L '+x+' '+(by+bh+1)+' L '+(x+bw)+' '+by+'" fill="none" stroke="#18181b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+    });
+    /* feixes (colcheias/semicolcheias) por tempo e voz */
+    const groups={};
+    placed.forEach(function(p){
+      if(p.ev.dur>0.5||!p.ev.notes.length)return;
+      const gk=p.ev.voice+"|"+Math.floor(p.ev.start-m0(pc,bar)+0.001);
+      (groups[gk]=groups[gk]||[]).push(p);
+    });
+    Object.keys(groups).forEach(function(gk){
+      const g=groups[gk];
+      if(g.length<2){
+        const p=g[0];
+        if(p.ev.dur<=0.5){
+          const dir=p.up?1:-1;
+          s+='<path d="M '+p.sx+' '+p.stemEnd+' q '+(12*dir)+' 4 '+(10*dir)+' 16" fill="none" stroke="#1c1c1f" stroke-width="2.4"/>';
+          if(p.ev.dur<=0.25)
+            s+='<path d="M '+p.sx+' '+(p.stemEnd+(p.up?9:-9))+' q '+(12*dir)+' 4 '+(10*dir)+' 16" fill="none" stroke="#1c1c1f" stroke-width="2.4"/>';
+        }
+        return;
+      }
+      const up=g[0].up;
+      const beamY=up?Math.min.apply(null,g.map(p=>p.stemEnd))
+                   :Math.max.apply(null,g.map(p=>p.stemEnd));
+      g.forEach(function(p){
+        s+='<line x1="'+p.sx+'" x2="'+p.sx+'" y1="'+p.stemEnd+'" y2="'+beamY+'" stroke="#1c1c1f" stroke-width="2"/>';
+      });
+      const x1=g[0].sx,x2=g[g.length-1].sx;
+      s+='<rect x="'+Math.min(x1,x2)+'" y="'+(up?beamY:beamY-5)+'" width="'+Math.abs(x2-x1)+'" height="5" fill="#1c1c1f"/>';
+      /* segundo feixe das semicolcheias */
+      for(let i=0;i<g.length-1;i++){
+        if(g[i].ev.dur<=0.25&&g[i+1].ev.dur<=0.25){
+          const y2=up?beamY+8:beamY-13;
+          s+='<rect x="'+Math.min(g[i].sx,g[i+1].sx)+'" y="'+y2+'" width="'+Math.abs(g[i+1].sx-g[i].sx)+'" height="4" fill="#1c1c1f"/>';
+        }
+      }
+      g.forEach(function(p,i){
+        if(p.ev.dur<=0.25){
+          const nb=g[i+1],pb=g[i-1];
+          if((!nb||nb.ev.dur>0.25)&&(!pb||pb.ev.dur>0.25)){
+            const y2=up?beamY+8:beamY-13;
+            s+='<rect x="'+p.sx+'" y="'+y2+'" width="12" height="4" fill="#1c1c1f"/>';
+          }
+        }
+      });
+    });
+  });
+  s+='<circle id="'+prefix+'-dot" class="note-dot-svg" cx="-30" cy="-30" r="7" fill="#ff6b5e" stroke="#ffffff" stroke-width="2.5" opacity="0"/>';
+  return s+"</svg>";
+}
+function m0(pc,bar){return bar.m.start;}
+function classicScoreHTML(pc,prefix){
+  const systems=classicSystems(pc);
+  return systems.map(function(system,si){
+    const a=system[0].no,b=system[system.length-1].no;
+    const sec=system[0].section;
+    return '<div class="sheet-box classic-system" id="'+prefix+'-sys-'+si+'">'
+      +'<div class="sheet-title">'+(sec?sec+" · ":"")+"Compasso"+(a===b?" "+a:"s "+a+"–"+b)
+      +" de "+classicMeasures(pc).length+"</div>"
+      +classicSystemSVG(pc,system,si,prefix+"-s"+si)
+      +"</div>";
+  }).join("");
+}
+
+/* ---------- reprodução ---------- */
+let classicPlayingId=null;
+function classicEvents(pc){
+  const evs=[];
+  classicMeasures(pc).forEach(m=>m.events.forEach(ev=>evs.push(ev)));
+  return evs.sort((a,b)=>a.start-b.start||a.idx-b.idx);
+}
+function playClassic(id,prefix,btn){
+  const pc=CLASSICS.find(p=>p.id===id); if(!pc)return;
+  if(playing){stopPlayback();classicPlayingId=null;
+    document.querySelectorAll(".classic-play-btn").forEach(b=>b.textContent="▶ Ouvir a peça inteira");
+    return;}
+  const ac=audio();
+  const secPerBeat=(60/pc.tempo)/playSpeed;
+  const evs=classicEvents(pc);
+  playing=true; classicPlayingId=id;
+  document.querySelectorAll(".classic-play-btn").forEach(b=>b.textContent="⏹ Parar");
+  const systems=classicSystems(pc);
+  const sysOfMeasure={};
+  systems.forEach((sys,si)=>sys.forEach(m=>sysOfMeasure[m.no]=si));
+  let lastSys=-1;
+  evs.forEach(function(ev){
+    const t=ac.currentTime+0.08+ev.start*secPerBeat;
+    const dur=Math.max(0.09,ev.dur*secPerBeat*0.96);
+    ev.notes.forEach(function(n,ni){
+      celloNote(n.midi,t,dur,ev.voice==="bass"?0.42:0.55,
+        (ev.idx+ni)%2?"g":"d");
+    });
+    playTimers.push(setTimeout(function(){
+      document.querySelectorAll(".classic-head").forEach(function(h){
+        h.setAttribute("fill",h.getAttribute("data-open")==="1"?"#ffffff":"#1c1c1f");
+      });
+      ev.notes.forEach(function(n,ni){
+        const el=document.getElementById(prefix+"-s"+sysOfMeasure[ev.measure]
+          +"-"+ev.idx+(ni?"-"+ni:""));
+        if(el){el.setAttribute("fill",accentHex());
+          if(ni===0){
+            const dot=document.getElementById(prefix+"-s"+sysOfMeasure[ev.measure]+"-dot");
+            if(dot){dot.setAttribute("fill",accentHex());dot.setAttribute("opacity","1");
+              dot.style.transition="cx .3s linear, cy .3s linear";
+              dot.setAttribute("cx",el.getAttribute("cx"));
+              dot.setAttribute("cy",parseFloat(el.getAttribute("cy"))-24);}
+          }
+        }
+      });
+      const si=sysOfMeasure[ev.measure];
+      if(si!==lastSys){
+        lastSys=si;
+        document.querySelectorAll(".note-dot-svg").forEach(function(d){
+          if(d.id!==prefix+"-s"+si+"-dot")d.setAttribute("opacity","0");});
+        const box=document.getElementById(prefix+"-sys-"+si);
+        if(box&&classicPlayingId===id)
+          box.scrollIntoView({block:"center",
+            behavior:S.reduceMotion?"auto":"smooth"});
+      }
+    },80+ev.start*secPerBeat*1000));
+  });
+  playTimers.push(setTimeout(function(){
+    stopPlayback(); classicPlayingId=null;
+    document.querySelectorAll(".classic-play-btn").forEach(b=>b.textContent="▶ Ouvir a peça inteira");
+  },180+pc._totalBeats*secPerBeat*1000));
+}
+
+/* ---------- PDF A4 ---------- */
+function drawClassicCanvas(pc,systems,pageNo,pageCount){
+  const W=1240,H=1754,cv=document.createElement("canvas");
+  cv.width=W;cv.height=H;
+  const ctx=cv.getContext("2d");
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#18181b";ctx.textAlign="center";
+  ctx.font="900 50px sans-serif";ctx.fillText(pc.title,W/2,96);
+  ctx.font="400 30px sans-serif";ctx.fillStyle="#52525b";
+  ctx.fillText(pc.composer+" · "+pc.keyName+" · "+pc.timeNum+"/"+pc.timeDen
+    +" · "+pc.tempo+" bpm",W/2,144);
+  ctx.font="700 26px sans-serif";ctx.fillStyle="#18181b";
+  ctx.fillText("Classe Cello · violoncelo · clave de fá · página "
+    +pageNo+" de "+pageCount,W/2,190);
+  const gap=24,staffH=4*gap,ref=2*7+4;
+  const sysH=pc.twoStaff?430:300;
+  let y=300;
+  systems.forEach(function(system,si){
+    const globalIdx=classicSystems(pc).indexOf(system);
+    const lay=layoutSystem(pc,system,globalIdx===0);
+    const sx=v=>70+(v/1000)*(W-140);
+    const tops=pc.twoStaff?[y,y+staffH+110]:[y];
+    ctx.textAlign="left";ctx.fillStyle="#52525b";ctx.font="700 25px sans-serif";
+    ctx.fillText("Compassos "+system[0].no+"–"+system[system.length-1].no,70,y-58);
+    tops.forEach(function(top,ti){
+      ctx.strokeStyle="#33333a";ctx.lineWidth=2.2;
+      for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(70,top+i*gap);
+        ctx.lineTo(W-70,top+i*gap);ctx.stroke();}
+      ctx.fillStyle="#18181b";ctx.font="84px serif";ctx.textAlign="left";
+      ctx.fillText("𝄢",82,top+3.5*gap);
+      const key=keyAccidentals(pc);
+      const order=pc.keySharps?SHARP_ORDER.slice(0,pc.keySharps)
+                :pc.keyFlats?FLAT_ORDER.slice(0,pc.keyFlats):[];
+      const diaMap=pc.keySharps?KEY_DIA:KEY_DIA_FLAT;
+      let kx=140;ctx.font="38px sans-serif";
+      order.forEach(function(l){
+        const yy=top+staffH-(diaMap[l]-ref)*(gap/2);
+        ctx.fillText(pc.keySharps?"♯":"♭",kx,yy+13);kx+=26;
+      });
+      if(globalIdx===0){
+        ctx.font="800 36px sans-serif";ctx.textAlign="center";
+        ctx.fillText(String(pc.timeNum),kx+22,top+1.9*gap);
+        ctx.fillText(String(pc.timeDen),kx+22,top+3.9*gap);
+        ctx.textAlign="left";
+      }
+      if(pc.twoStaff){
+        ctx.font="700 24px sans-serif";ctx.fillStyle="#52525b";
+        ctx.fillText(ti===0?"Melodia":"Baixo ostinato",70,top-16);
+        ctx.fillStyle="#18181b";
+      }
+    });
+    lay.bars.forEach(function(bar,bi){
+      if(bi>0)tops.forEach(function(top){
+        ctx.strokeStyle="#33333a";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(sx(bar.x),top);
+        ctx.lineTo(sx(bar.x),top+staffH);ctx.stroke();
+      });
+      const barAcc={},key=keyAccidentals(pc);
+      bar.evs.forEach(function(item){
+        const ev=item.ev,x=sx(item.x);
+        const top=(pc.twoStaff&&ev.voice==="bass")?tops[1]:tops[0];
+        const yFor=dia=>top+staffH-(dia-ref)*(gap/2);
+        if(!ev.notes.length){
+          ctx.font="52px serif";ctx.textAlign="center";ctx.fillStyle="#18181b";
+          ctx.fillText(ev.dur>=2?"𝄼":ev.dur>=1?"𝄽":ev.dur>=0.5?"𝄾":"𝄿",
+            x,top+3.1*gap);
+          ctx.textAlign="left";return;
+        }
+        const ys=ev.notes.map(n=>yFor(n.dia));
+        const up=pc.twoStaff?ev.voice!=="bass":ev.notes[0].dia<=3*7+1;
+        ev.notes.forEach(function(n,ni){
+          const yy=ys[ni],steps=n.dia-ref;
+          ctx.strokeStyle="#33333a";ctx.lineWidth=2;
+          for(let st=-2;st>=steps;st-=2){
+            const ly=top+staffH-st*(gap/2);
+            ctx.beginPath();ctx.moveTo(x-24,ly);ctx.lineTo(x+24,ly);ctx.stroke();}
+          for(let st=10;st<=steps;st+=2){
+            const ly=top+staffH-st*(gap/2);
+            ctx.beginPath();ctx.moveTo(x-24,ly);ctx.lineTo(x+24,ly);ctx.stroke();}
+          const accKey=n.letter+n.oct;
+          const current=barAcc[accKey]!==undefined?barAcc[accKey]:(key[n.letter]||0);
+          if(n.acc!==current){
+            ctx.font="34px sans-serif";ctx.fillStyle="#18181b";
+            ctx.fillText(n.acc===1?"♯":n.acc===-1?"♭":"♮",x-40,yy+12);
+            barAcc[accKey]=n.acc;
+          }
+          ctx.save();ctx.translate(x,yy);ctx.rotate(-0.31);
+          ctx.beginPath();ctx.ellipse(0,0,17,12,0,0,Math.PI*2);
+          if(ev.dur>=2){ctx.fillStyle="#ffffff";ctx.fill();
+            ctx.lineWidth=3.4;ctx.strokeStyle="#18181b";ctx.stroke();}
+          else{ctx.fillStyle="#18181b";ctx.fill();}
+          ctx.restore();
+        });
+        if(ev.dur<4){
+          ctx.strokeStyle="#18181b";ctx.lineWidth=3.4;
+          ctx.beginPath();
+          const stemX=up?x+15:x-15;
+          ctx.moveTo(stemX,up?Math.max.apply(null,ys):Math.min.apply(null,ys));
+          ctx.lineTo(stemX,up?Math.min.apply(null,ys)-76
+                             :Math.max.apply(null,ys)+76);
+          ctx.stroke();
+          if(ev.dur<=0.5){
+            ctx.lineWidth=4;ctx.beginPath();
+            const ey=up?Math.min.apply(null,ys)-76:Math.max.apply(null,ys)+76;
+            ctx.moveTo(stemX,ey);
+            ctx.quadraticCurveTo(stemX+20,ey+(up?8:-8),stemX+17,ey+(up?30:-30));
+            ctx.stroke();
+          }
+        }
+        if([3,1.5,0.75,0.375].indexOf(ev.dur)>=0){
+          ctx.beginPath();ctx.arc(x+30,ys[0]-5,5,0,Math.PI*2);
+          ctx.fillStyle="#18181b";ctx.fill();
+        }
+        if(ev.notes.length===1){
+          ctx.font="700 22px sans-serif";ctx.fillStyle="#71717a";
+          ctx.textAlign="center";
+          ctx.fillText(ev.notes[0].name,x,top+staffH+58);
+          ctx.textAlign="left";
+        }
+      });
+    });
+    y+=sysH;
+  });
+  ctx.textAlign="center";ctx.fillStyle="#52525b";ctx.font="400 25px sans-serif";
+  ctx.fillText("Obra em domínio público · arranjo para violoncelo do Classe Cello",
+    W/2,H-52);
+  return cv;
+}
+function downloadClassicPdf(id){
+  const pc=CLASSICS.find(p=>p.id===id);if(!pc)return;
+  const systems=classicSystems(pc);
+  const perPage=pc.twoStaff?3:4;
+  const pages=[];
+  for(let i=0;i<systems.length;i+=perPage)
+    pages.push(drawClassicCanvas(pc,systems.slice(i,i+perPage),
+      pages.length+1,Math.ceil(systems.length/perPage)));
+  savePdfBytes(buildPdf(pages.map(canvasJpegBytes)),
+    "classe-cello-"+pc.id+".pdf");
+  toast("PDF de "+pc.title+" gerado 🎼");
+}
+
+/* ---------- modo estante ---------- */
+function openClassicStand(id){
+  const pc=CLASSICS.find(p=>p.id===id);if(!pc)return;
+  const root=$("#modal-root");if(!root)return;
+  stopPlayback();classicPlayingId=null;
+  root.innerHTML='<div class="stand" id="classic-stand">'
+    +"<h2>"+pc.title+"</h2>"
+    +'<p class="small-note" style="text-align:center">'+pc.composer+" · "
+    +pc.keyName+" · "+pc.timeNum+"/"+pc.timeDen+" · "+pc.tempo
+    +" bpm · apoie na estante e toque</p>"
+    +'<div style="transform:scale('+standZoom+');transform-origin:top center">'
+    +classicScoreHTML(pc,"cstand")
+    +"</div>"
+    +'<div class="row">'
+    +'<button class="btn secondary" onclick="standZoom=Math.max(0.8,standZoom-0.15);openClassicStand(\''+id+'\')">A−</button>'
+    +'<button class="btn secondary" onclick="standZoom=Math.min(1.6,standZoom+0.15);openClassicStand(\''+id+'\')">A+</button>'
+    +"</div>"
+    +'<button class="btn gold classic-play-btn" onclick="playClassic(\''+id+'\',\'cstand\')">▶ Ouvir a peça inteira</button>'
+    +'<button class="btn secondary small" onclick="cycleSpeed(this)">🐢 Ouvir devagar: '
+    +Math.round(playSpeed*100)+"%</button>"
+    +'<button class="btn" onclick="stopPlayback();closeModal()">Fechar modo estante</button>'
+    +"</div>";
+  try{if(document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}
+}
+
+/* ---------- biblioteca: sub-abas + busca ---------- */
+let libSubTab="exercises", libQuery="";
+const libScroll={exercises:0,classics:0};
+let libDetailId=null;
+function normTxt(s){
+  return String(s||"").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+}
+function classicMatches(pc,q){
+  if(!q)return true;
+  return normTxt(pc.title+" "+pc.composer+" "+(pc.keywords||""))
+    .indexOf(normTxt(q))>=0;
+}
+function exerciseMatches(i,q){
+  if(!q)return true;
+  const l=LESSONS[i];
+  return normTxt(l.t+" "+l.ref+" "+UNITS[l.u].name).indexOf(normTxt(q))>=0;
+}
+function classicFav(id){return !!(S.classicFav&&S.classicFav[id]);}
+function toggleClassicFav(id){
+  S.classicFav=S.classicFav||{};
+  S.classicFav[id]=!S.classicFav[id];
+  if(!S.classicFav[id])delete S.classicFav[id];
+  save();
+  if(libDetailId===id)openClassic(id,true);
+  else renderLibrary(null,true);
+}
+function libHeaderHTML(){
+  const exCount=LESSONS.filter((l,i)=>exerciseMatches(i,libQuery)).length;
+  const clCount=CLASSICS.filter(pc=>classicMatches(pc,libQuery)).length;
+  return '<h2 style="margin:20px 0 4px">🎼 Partituras</h2>'
+    +'<p class="goal">Exercícios da trilha e músicas clássicas completas '
+    +"para violoncelo, com partitura, áudio, modo estante e PDF.</p>"
+    +'<div class="lib-seg" role="tablist" aria-label="Tipo de partitura">'
+    +'<button role="tab" aria-selected="'+(libSubTab==="exercises")+'" class="'
+    +(libSubTab==="exercises"?"sel":"")
+    +'" onclick="switchLibTab(\'exercises\')">Exercícios'
+    +(libQuery?" ("+exCount+")":"")+"</button>"
+    +'<button role="tab" aria-selected="'+(libSubTab==="classics")+'" class="'
+    +(libSubTab==="classics"?"sel":"")
+    +'" onclick="switchLibTab(\'classics\')">Músicas clássicas'
+    +(libQuery?" ("+clCount+")":"")+"</button>"
+    +"</div>"
+    +'<div class="card" style="padding:12px"><input id="lib-search" type="search" '
+    +'placeholder="Pesquisar por nome: Canon, Bach, Alegria, escala…" '
+    +'value="'+libQuery.replace(/"/g,"&quot;")+'" '
+    +'oninput="classicSearch(this.value)" '
+    +'style="width:100%;background:var(--card2);color:var(--text);'
+    +'border:1px solid var(--line);border-radius:12px;padding:14px;font-size:15px"></div>';
+}
+function switchLibTab(tab){
+  libScroll[libSubTab]=window.scrollY||0;
+  libSubTab=tab; libDetailId=null;
+  stopPlayback(); classicPlayingId=null;
+  renderLibrary(null,true);
+  requestAnimationFrame(()=>window.scrollTo(0,libScroll[tab]||0));
+}
+function classicSearch(v){
+  libQuery=v; libDetailId=null;
+  renderLibrary(null,true);
+  const inp=$("#lib-search");
+  if(inp){inp.focus();
+    try{inp.setSelectionRange(inp.value.length,inp.value.length);}catch(e){}}
+}
+function exercisesHTML(){
+  let h="",found=0;
+  UNITS.forEach(function(u,ui){
+    const idxs=LESSONS.map((l,i)=>i)
+      .filter(i=>LESSONS[i].u===ui&&exerciseMatches(i,libQuery));
+    if(!idxs.length)return;
+    found+=idxs.length;
+    h+='<h3 style="margin:22px 0 8px;color:var(--accent)">'+u.name
+      +" · "+idxs.length+" aulas</h3>";
+    idxs.forEach(function(i){
+      const l=LESSONS[i];
+      h+='<button class="lib-item" onclick="openLesson('+i+')">'
+        +'<span class="ic">'+(S.done[i]?"✓":(i+1))+"</span>"
+        +"<span><b>"+l.t+"</b><span>"+l.ref+"</span></span></button>";
+    });
+  });
+  if(!found){
+    const cl=CLASSICS.filter(pc=>classicMatches(pc,libQuery));
+    h+='<div class="card"><h3>Nada nos exercícios para “'+libQuery+'”</h3>'
+      +(cl.length?'<p class="small-note">Mas achei '+cl.length
+        +" música(s) clássica(s) com esse nome.</p>"
+        +'<button class="btn" onclick="switchLibTab(\'classics\')">'
+        +"Ver em Músicas clássicas →</button>"
+        :'<p class="small-note">Tente outro nome, como “escala”, '
+          +"“Canon” ou “Bach”.</p>")
+      +"</div>";
+  }
+  return h;
+}
+function classicsHTML(){
+  const list=CLASSICS.filter(pc=>classicMatches(pc,libQuery))
+    .slice().sort((a,b)=>(classicFav(b.id)?1:0)-(classicFav(a.id)?1:0));
+  if(!list.length){
+    const ex=LESSONS.filter((l,i)=>exerciseMatches(i,libQuery)).length;
+    return '<div class="card"><h3>Nada nas músicas clássicas para “'
+      +libQuery+'”</h3>'
+      +(ex?'<p class="small-note">Mas achei '+ex+" exercício(s) com esse nome.</p>"
+        +'<button class="btn" onclick="switchLibTab(\'exercises\')">'
+        +"Ver em Exercícios →</button>"
+        :'<p class="small-note">Tente “Canon”, “Bach”, “Alegria” ou “Minueto”.</p>')
+      +"</div>";
+  }
+  return '<h3 style="margin:22px 0 8px;color:var(--accent)">'
+    +"Clássicos para violoncelo · "+list.length+" peças completas</h3>"
+    +list.map(function(pc){
+      const st=classicStats(pc);
+      return '<div class="piece-card classic-card">'
+        +'<div style="display:flex;gap:10px;align-items:flex-start">'
+        +'<div style="flex:1;min-width:0"><b style="font-size:18px">'
+        +pc.title+"</b><br>"
+        +'<span class="small-note">'+pc.composer+"</span></div>"
+        +'<button class="hymn-btn '+(classicFav(pc.id)?"on":"")
+        +'" title="Favorita" aria-label="Favoritar '+pc.title
+        +'" onclick="toggleClassicFav(\''+pc.id+'\')">'
+        +(classicFav(pc.id)?"★":"☆")+"</button></div>"
+        +'<p class="small-note" style="margin:8px 0">'
+        +'<span class="chip">'+pc.difficulty+"</span> "
+        +'<span class="chip">'+pc.keyName+"</span> "
+        +'<span class="chip">'+pc.timeNum+"/"+pc.timeDen+"</span> "
+        +'<span class="chip">🥁 '+pc.tempo+" bpm</span> "
+        +'<span class="chip">⏱ '+fmtDur(st.seconds)+"</span> "
+        +'<span class="chip">'+st.measures+" compassos</span></p>"
+        +'<p class="small-note">'+pc.tip+"</p>"
+        +'<button class="btn" onclick="openClassic(\''+pc.id
+        +'\')">Abrir partitura completa</button>'
+        +"</div>";
+    }).join("");
+}
+function openClassic(id,keepScroll){
+  const pc=CLASSICS.find(p=>p.id===id);if(!pc)return;
+  if(!keepScroll)libScroll.classics=window.scrollY||0;
+  libDetailId=id; libSubTab="classics";
+  stopPlayback(); classicPlayingId=null;
+  const st=classicStats(pc);
+  const jumps=[];
+  for(let n=1;n<=st.measures;n+=8)jumps.push(n);
+  $("#view-library").innerHTML=
+    '<button class="back" onclick="backToClassics()">← Voltar às músicas clássicas</button>'
+    +'<div style="margin-top:10px"><span class="chip" style="border-color:var(--accent);color:var(--accent)">'
+    +"Música clássica completa</span> "
+    +'<span class="chip">'+pc.difficulty+"</span> "
+    +'<span class="chip">'+pc.keyName+"</span> "
+    +'<span class="chip">'+pc.timeNum+"/"+pc.timeDen+"</span> "
+    +'<span class="chip">🥁 '+pc.tempo+" bpm</span> "
+    +'<span class="chip">⏱ '+fmtDur(st.seconds)+"</span></div>"
+    +'<h2 class="lesson-title">🎼 '+pc.title+"</h2>"
+    +'<p class="goal"><b>'+pc.composer+"</b> · "+st.measures
+    +" compassos · "+st.notes+" notas · repertório livre, sem XP de lição.</p>"
+    +'<div class="card"><h3>Como tocar</h3><p>'+pc.tip+"</p>"
+    +'<p class="small-note">'+pc.arrangement+"</p></div>"
+    +'<div class="row">'
+    +'<button class="btn gold classic-play-btn" onclick="playClassic(\''
+    +id+'\',\'cdetail\')">▶ Ouvir a peça inteira</button>'
+    +'<button class="btn secondary" onclick="toggleClassicFav(\''+id+'\')">'
+    +(classicFav(id)?"★ Favorita":"☆ Favoritar")+"</button></div>"
+    +'<div class="row">'
+    +'<button class="btn" style="border:1.5px solid var(--accent)" '
+    +'onclick="openClassicStand(\''+id+'\')">Modo estante · tela cheia</button>'
+    +'<button class="btn secondary small" onclick="cycleSpeed(this)">'
+    +"🐢 Ouvir devagar: "+Math.round(playSpeed*100)+"%</button></div>"
+    +'<button class="btn secondary" onclick="downloadClassicPdf(\''+id
+    +'\')">⬇ Baixar partitura completa em PDF (A4)</button>'
+    +'<div class="card" style="padding:12px"><span class="small-note">'
+    +"Ir para o compasso: </span>"
+    +jumps.map(n=>'<button class="btn secondary small" style="width:auto;display:inline-block;margin:3px;padding:8px 12px" onclick="jumpClassicMeasure('+n+')">'+n+"</button>").join("")
+    +"</div>"
+    +classicScoreHTML(pc,"cdetail")
+    +'<button class="btn secondary" onclick="backToClassics()">← Voltar às músicas clássicas</button>';
+  if(!keepScroll)window.scrollTo(0,0);
+}
+function jumpClassicMeasure(n){
+  const systems=classicSystems(CLASSICS.find(p=>p.id===libDetailId));
+  let si=systems.findIndex(sys=>sys.some(m=>m.no===n));
+  if(si<0)si=0;
+  const box=document.getElementById("cdetail-sys-"+si);
+  if(box)box.scrollIntoView({block:"start",
+    behavior:S.reduceMotion?"auto":"smooth"});
+}
+function backToClassics(){
+  libDetailId=null; libSubTab="classics";
+  stopPlayback(); classicPlayingId=null;
+  renderLibrary(null,true);
+  requestAnimationFrame(()=>window.scrollTo(0,libScroll.classics||0));
+}
+const _renderLibraryClassics=renderLibrary;
+renderLibrary=function(filter,keep){
+  if(typeof filter==="string")libQuery=filter;
+  if(libDetailId&&!keep){/* reabrir aba volta à lista */}
+  libDetailId=null;
+  $("#view-library").innerHTML=libHeaderHTML()
+    +(libSubTab==="classics"?classicsHTML():exercisesHTML());
+};
+window.__ccClassics={list:CLASSICS,stats:classicStats,
+  measures:classicMeasures,systems:classicSystems,
+  search:function(q){return CLASSICS.filter(pc=>classicMatches(pc,q))
+    .map(pc=>pc.id);},
+  svg:classicSystemSVG,scoreHTML:classicScoreHTML,
+  drawCanvas:drawClassicCanvas,events:classicEvents};
+window.switchLibTab=switchLibTab;
+window.classicSearch=classicSearch;
+window.openClassic=openClassic;
+window.backToClassics=backToClassics;
+window.toggleClassicFav=toggleClassicFav;
+window.playClassic=playClassic;
+window.openClassicStand=openClassicStand;
+window.downloadClassicPdf=downloadClassicPdf;
+window.jumpClassicMeasure=jumpClassicMeasure;
 })();
 
 </script>
