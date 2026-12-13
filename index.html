@@ -113,6 +113,9 @@ header.top{position:sticky;top:0;z-index:30;margin:0 -16px;padding:14px 16px 10p
   border:2px solid var(--line);border-radius:14px;padding:14px;margin:9px 0;font-size:15px;cursor:pointer}
 .quiz-opt.right{border-color:var(--green);background:#22350f}
 .quiz-opt.wrong{border-color:var(--red);background:#3d1712}
+.quiz-opt:disabled{cursor:default;opacity:.75}
+.quiz-opt.wrong:disabled{opacity:.55;text-decoration:line-through}
+.quiz-opt.right:disabled{opacity:1}
 .feedback{border-radius:14px;padding:14px;margin:12px 0;font-size:15px;line-height:1.5;display:none}
 .feedback.ok{display:block;background:#22350f;border:1px solid var(--green-d)}
 .feedback.no{display:block;background:#3d1712;border:1px solid #8a352c}
@@ -1506,6 +1509,26 @@ function syncStreak(a,b){
     days:sorted,freezes:Math.max(a.freezes||0,b.freezes||0),
     freezeMonth:newer.freezeMonth||a.freezeMonth||b.freezeMonth||""};
 }
+function syncMergeQuizState(a,b){
+  const out={};
+  [a,b].forEach(function(m){
+    if(!syncIsObj(m))return;
+    Object.keys(m).forEach(function(i){
+      if(!syncIsObj(m[i]))return;
+      out[i]=out[i]||{};
+      Object.keys(m[i]).forEach(function(k){
+        const e=syncIsObj(m[i][k])?m[i][k]:{};
+        const cur=out[i][k]||{w:[],c:false};
+        (Array.isArray(e.w)?e.w:[]).forEach(function(j){
+          if(!cur.w.includes(j))cur.w.push(j);});
+        cur.c=!!(cur.c||e.c);
+        if(cur.first===undefined&&e.first!==undefined)cur.first=e.first;
+        out[i][k]=cur;
+      });
+    });
+  });
+  return out;
+}
 function syncMergeProgress(local,cloud,cloudUpdatedAt){
   local=syncIsObj(local)?local:{};
   if(!syncIsObj(cloud)||!Object.keys(cloud).length){
@@ -1522,7 +1545,7 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   out.sectionsDone=syncUnionEarliest(local.sectionsDone,cloud.sectionsDone);
   out.trophies=syncUnionEarliest(local.trophies,cloud.trophies);
   out.lessonXp=syncNestedUnion(local.lessonXp,cloud.lessonXp);
-  out.quizState=syncNestedUnion(local.quizState,cloud.quizState);
+  out.quizState=syncMergeQuizState(local.quizState,cloud.quizState);
   /* sorteio de perguntas: ciclo visto em união, answeredEver em OR,
      tentativa atual do lado mais recente */
   out.quizDraw={};
@@ -1535,6 +1558,8 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
         .forEach(function(id){if(id)seen[id]=1;});
       cur.seen=Object.keys(seen);
       cur.answeredEver=!!(cur.answeredEver||d.answeredEver);
+      if(typeof d.xpAmt==="number")
+        cur.xpAmt=Math.max(cur.xpAmt||0,d.xpAmt);
       out.quizDraw[k]=cur;
     });});
   const newerDraw=syncIsObj(newer.quizDraw)?newer.quizDraw:{};
@@ -2688,7 +2713,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2985,7 +3010,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3089,7 +3114,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.16</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.17</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4671,7 +4696,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.17 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -7591,7 +7616,9 @@ else if(!S.seen21){
    concluídas antes da regra continuam concluídas e liberadas, sem
    ganhar nem perder XP (migração única S.mig416). */
 (function gate416(){
-  const QUIZ_XP=[0,17,33,50], REC_XP=100;
+  /* 1.1.1.17: 3 de primeira = 50 XP; cada pergunta corrigida após erro
+     vale um pouco menos (-4 XP), nunca zero: 46/42/38 */
+  const QUIZ_XP=[38,42,46,50], REC_XP=100;
   const isTheory=i=>!!(LESSONS[i]&&LESSONS[i].u===0);
   const threshold=i=>(isFinalLesson(i)&&!isTheory(i))?80:70;
   function entry(i){
@@ -7631,10 +7658,15 @@ else if(!S.seen21){
     if(isTheory(i)||S.done[i])return 0;
     const e=entry(i); let gained=0; const msgs=[];
     if(quizAnswered(i)&&!e.quizXp){
-      const score=quizFirstTry(i), amt=QUIZ_XP[score];
+      const score=quizFirstTry(i);
+      const stored=((S.quizDraw||{})[i]||{}).xpAmt;
+      const amt=(typeof stored==="number"&&stored>0)?stored:QUIZ_XP[score];
       e.quizXp=true; e.quizScore=score; e.quizXpAmt=amt;
       S.xp+=amt; gained+=amt;
-      msgs.push("Perguntas: "+score+"/3 certas de primeira · +"+amt+" XP");
+      msgs.push(score===3
+        ?"Perguntas: 50 de 50 XP — perfeito, sem nenhum erro! 🌟"
+        :"Perguntas: "+amt+" de 50 XP — corrigiu "+(3-score)
+          +", quase perfeito! 🎻");
     }
     if(recBest(i)>=threshold(i)&&!e.recXp){
       e.recXp=true; S.xp+=REC_XP; gained+=REC_XP;
@@ -7649,7 +7681,8 @@ else if(!S.seen21){
   function checklistHTML(i){
     const g=gate(i), e=entry(i);
     const quizSub=g.done&&e.migrated?"concluída antes da regra nova"
-      :e.quizXp?((e.quizScore||0)+"/3 certas de primeira")
+      :e.quizXp?((e.quizScore||0)+"/3 de primeira · "
+          +(e.quizXpAmt||0)+" de 50 XP")
       :g.quiz?"respondidas":"responda as 3 perguntas acima";
     const recSub=e.recAttempts||g.best
       ?("Melhor gravação: <b>"+g.best+"%</b>"+(e.recAttempts?" · "+e.recAttempts+(e.recAttempts===1?" tentativa":" tentativas"):""))
@@ -7919,7 +7952,9 @@ else if(!S.seen21){
     view.innerHTML+=`<div class="card gate-rule-card">
       <h3>🔓 Como liberar a próxima lição</h3>
       <p class="small-note">Cada lição prática vale <b>150 XP</b>: <b>50 XP</b> pelas
-        3 perguntas (proporcional aos acertos de primeira) e <b>100 XP</b> pela
+        3 perguntas (<b>50 XP</b> acertando tudo de primeira; errar e
+        corrigir vale um pouco menos, nunca zero — ninguém fica travado)
+        e <b>100 XP</b> pela
         gravação analisada. A próxima lição só libera com as <b>duas partes</b>:
         perguntas respondidas e gravação da peça inteira com <b>70% ou mais</b> de
         afinação (<b>80%</b> na última lição de cada seção). Tentativas de gravação
@@ -11108,7 +11143,9 @@ function qzPickTrio(bank,seen,last,rng){
       seenQ[key]=1;
       bank.push({id:cat+"-"+qzHash(key+"|"+qzNorm(correct)),
         cat:cat,q:qzEsc(q),opts:uniq.slice(0,3),a:0,
-        why:qzEsc(why||"")});
+        why:qzEsc(qzStrip(why||"")?why
+          :("A alternativa correta é “"+qzTrunc(correct,110)
+            +"” — é o que o conteúdo desta lição ensina."))});
     }
     /* perguntas específicas já existentes (teoria e Volume 1) e a
        pergunta própria da lição, quando houver */
@@ -11347,6 +11384,183 @@ function qzPickTrio(bank,seen,last,rng){
   window.__ccQuizBank=quizBankFor;
   window.__ccQuizPrepare=prepareQuizAttempt;
   window.__ccQuizDrawState=drawState;
+})();
+
+/* ===================== 1.1.1.17: perguntas corrigíveis + explicação =====================
+   Pedido do Lucas: "Está tendo que acertar as três perguntas de primeiro.
+   Conserte isso. De forma que se errar, pode ser corrigido e crie uma
+   observação explicativa do porquê a alternativa correta."
+   Agora errar NÃO trava nem revela a correta em verde: a alternativa
+   errada fica marcada em vermelho e desabilitada, aparece a observação
+   explicativa (o porquê da alternativa correta, ligada ao conteúdo da
+   lição) e o aluno tenta de novo a MESMA pergunta, escolhendo outra
+   alternativa, até acertar. A lição se completa com as 3 perguntas
+   certas ao final (após correções) + gravação >=70% (80% final de
+   seção), como já era a regra. XP: 3 acertos de primeira, sem nenhum
+   erro = 50 XP (máximo); errar e corrigir vale um pouco menos por
+   pergunta (-4 XP: 46/42/38), nunca zero — ninguém fica travado na
+   lição. Errar várias vezes na mesma pergunta não reduz além disso.
+   XP uma vez por lição: revisão não rende XP novo. A primeira resposta de cada pergunta fica
+   registrada (S.quizState: w = erradas tentadas, first = 1ª escolha,
+   c = acertou); tentativa parcial é preservada ao reabrir, sem brecha
+   para fugir do erro e proteger o XP. Vale para práticas e Seção 0;
+   sorteio variado da 1.1.1.14 intacto. */
+(function quizCorrigivel(){
+  function qState(i){
+    S.quizState=S.quizState||{};
+    if(!S.quizState[i]||typeof S.quizState[i]!=="object")S.quizState[i]={};
+    return S.quizState[i];
+  }
+  function entry(i,k){
+    const st=qState(i);
+    if(!st[k]||typeof st[k]!=="object")st[k]={w:[],c:false};
+    if(!Array.isArray(st[k].w))st[k].w=[];
+    st[k].c=!!st[k].c;
+    return st[k];
+  }
+  function whyOf(item){
+    const w=item&&item.why?String(item.why).trim():"";
+    if(w)return w;
+    const certa=item&&item.opts?item.opts[item.a]:"";
+    return "A alternativa correta é “"+certa+"” — é o que o conteúdo "
+      +"desta lição ensina. Releia a teoria acima e tente de novo.";
+  }
+  function feedbackHTML(item,e){
+    if(e.c){
+      return "Certo! 💡 <b>Por quê:</b> "+whyOf(item)
+        +(e.w.length
+          ?"<br>Você corrigiu! 🎻 Vale um pouco menos XP que acertar de "
+           +"primeira, mas conta — e não trava nada. Continue!"
+          :"");
+    }
+    if(e.w.length){
+      return "Não é essa — sem problema, errar faz parte. 💡 <b>Por quê:</b> "
+        +whyOf(item)
+        +"<br>Agora tente de novo: escolha outra alternativa.";
+    }
+    return "";
+  }
+  function allCorrect(i){
+    const st=qState(i);
+    return [0,1,2].every(k=>st[k]&&st[k].c);
+  }
+  /* pinta o estado nos botões que já estão na tela (sem re-render, para
+     não perder rolagem/foco — lição da v4.13) e NUNCA revela a correta
+     em verde antes do acerto */
+  function paint(i){
+    const qs=lessonQuiz(i);
+    qs.forEach((item,k)=>{
+      const e=entry(i,k);
+      item.opts.forEach((_,j)=>{
+        const b=document.getElementById("quiz-"+k+"-"+j);
+        if(!b)return;
+        const triedWrong=e.w.includes(j);
+        b.classList.toggle("wrong",triedWrong);
+        b.classList.toggle("right",e.c&&j===item.a);
+        b.disabled=e.c||triedWrong;
+        if(triedWrong)b.setAttribute("aria-disabled","true");
+        else b.removeAttribute("aria-disabled");
+      });
+      const fb=document.getElementById("quiz-fb-"+k);
+      if(fb){
+        const html=feedbackHTML(item,e);
+        fb.className="feedback"+(e.c?" ok":(e.w.length?" no":""));
+        fb.innerHTML=html;
+      }
+    });
+  }
+  function refreshGate(i){
+    try{
+      if(window.__gate416&&window.__gate416.quizAnswered(i))
+        window.__gate416.syncXP(i);
+      const area=document.getElementById("gate-checklist");
+      if(area&&window.__gate416)
+        area.innerHTML=window.__gate416.checklistHTML(i);
+      const complete=document.getElementById("complete-area");
+      if(complete&&typeof completeAreaHTML==="function")
+        complete.innerHTML=completeAreaHTML(i);
+    }catch(err){}
+  }
+  quizHTML=function(i){
+    const theory=LESSONS[i]&&LESSONS[i].u===0;
+    const qs=lessonQuiz(i);
+    const done=allCorrect(i);
+    const revisao=!done&&!!(((S.quizDraw||{})[i]||{}).answeredEver);
+    const title=theory
+      ?(done?"Verificação de entendimento ✓":"📝 Verificação de entendimento")
+      :(done?"Alternativas ✓":"Alternativas da lição");
+    const note=done
+      ?"<p class=\"small-note\">Você já respondeu "
+        +(theory?"às perguntas desta lição teórica":"as alternativas desta lição")
+        +". Suas respostas e as explicações ficam marcadas abaixo.</p>"
+      :"<p class=\"small-note\">Três perguntas sobre esta lição. "
+        +"Se errar, <b>não trava</b>: leia a explicação e tente de novo "
+        +"na mesma pergunta até acertar. Acertar as 3 de primeira vale "
+        +"<b>50 XP</b>; corrigir depois vale um pouco menos, nunca zero "
+        +"— e não impede concluir a lição.</p>"
+        +(revisao?"<p class=\"small-note\">Perguntas novas para revisar — "
+          +"a parte das perguntas já está cumprida e o XP já foi "
+          +"garantido. A cada abertura, o trio muda.</p>":"");
+    return "<div class=\"card\"><h3>"+title+"</h3>"+note
+      +qs.map((item,k)=>{
+        const e=entry(i,k);
+        return "<div class=\"quiz-q\"><p>"+(k+1)+". "+item.q+"</p>"
+          +item.opts.map((opt,j)=>{
+            const triedWrong=e.w.includes(j);
+            const cls=(e.c&&j===item.a)?" right":(triedWrong?" wrong":"");
+            const dis=(e.c||triedWrong)?" disabled":"";
+            return "<button class=\"quiz-opt"+cls+"\" id=\"quiz-"+k+"-"+j+"\""
+              +dis+" onclick=\"answerQuiz("+i+","+k+","+j+")\">"+opt+"</button>";
+          }).join("")
+          +"<div class=\"feedback"+(e.c?" ok":(e.w.length?" no":""))
+          +"\" id=\"quiz-fb-"+k+"\">"+feedbackHTML(item,e)+"</div></div>";
+      }).join("")
+      +"</div>";
+  };
+  answerQuiz=function(i,k,j){
+    const item=lessonQuiz(i)[k];
+    if(!item)return;
+    const e=entry(i,k);
+    if(e.c)return;                 /* já acertou: cores congeladas */
+    if(e.w.includes(j))return;     /* errada já tentada: desabilitada */
+    if(e.first===undefined&&!e.w.length)e.first=j; /* 1ª resposta registrada */
+    haptic(25);
+    if(j===item.a){
+      e.c=true;
+    }else{
+      e.w.push(j);                 /* erro registrado: XP de primeira não volta */
+    }
+    if(allCorrect(i)){
+      const st=qState(i);
+      const firstTry=[0,1,2].filter(m=>st[m]&&st[m].c&&!st[m].w.length).length;
+      S.quizDraw=S.quizDraw||{};
+      if(!S.quizDraw[i]||typeof S.quizDraw[i]!=="object")
+        S.quizDraw[i]={ids:[],opts:[],seen:[],last:[],answeredEver:false};
+      if(typeof S.quizDraw[i].xpAmt!=="number")
+        S.quizDraw[i].xpAmt=[38,42,46,50][firstTry];
+      S.quizDraw[i].answeredEver=true;
+    }
+    save();
+    paint(i);
+    if(allCorrect(i)){
+      const area=document.getElementById("lesson-quiz-area");
+      const h=area&&area.querySelector(".card h3");
+      if(h)h.textContent=(LESSONS[i]&&LESSONS[i].u===0)
+        ?"Verificação de entendimento ✓":"Alternativas ✓";
+    }
+    refreshGate(i);
+  };
+  /* ao abrir, repinta por cima de qualquer pintura antiga que revelasse
+     a correta em verde após um erro */
+  const _openLessonOld1117=openLesson;
+  openLesson=function(i){
+    _openLessonOld1117(i);
+    try{
+      if(document.getElementById("lesson-quiz-area"))paint(i);
+    }catch(err){}
+  };
+  window.__ccQuizPaint=paint;
+  window.__ccQuizWhy=whyOf;
 })();
 
 /* ===================== v4.35: botão flutuante de apoio (Pix) =====================
