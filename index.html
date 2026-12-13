@@ -249,15 +249,28 @@ details.theory p{font-size:15px;line-height:1.55}
 .listen-dots span.err{background:#ff3b30;border-color:#c81e12;color:#fff}
 /* v4.21: partitura dentro do painel de gravação/análise */
 .listen-sheet-wrap{margin:12px 0 4px}
-.listen-sheet-scroll{max-height:min(66vh,600px);overflow-y:auto;overflow-x:hidden;
+.listen-sheet-scroll{max-height:min(52vh,430px);overflow:auto;
   overscroll-behavior:contain;scrollbar-width:thin;border-radius:var(--radius);
   -webkit-overflow-scrolling:touch;scroll-padding-top:8px}
-.listen-sheet-scroll .sheet-box{margin:0 0 10px;overflow-x:hidden;padding:10px 4px 4px}
+.listen-sheet-scroll .sheet-box{margin:0 0 10px;padding:10px 4px 4px}
 .listen-sheet-scroll .sheet-box:last-child{margin-bottom:0}
 .listen-sheet-phrase{scroll-margin-top:8px}
-.listen-sheet-scroll svg{width:100%;height:auto;max-width:780px;margin:0 auto}
-.listen-sheet-scroll .sheet-title{font-size:15px}
-.listen-sheet-scroll .sheet-note{font-size:13.5px}
+/* 1.1.1.16: zoom MANUAL da partitura na gravação/análise (padrão 100% =
+   tamanho original; sem ampliação automática). Acima de 100% a pauta
+   rola na horizontal e a nota atual é mantida visível. */
+.listen-sheet-scroll svg{width:calc(100% * var(--listen-zoom,1));height:auto;
+  max-width:none;margin:0;position:relative;background:#ffffff;
+  left:max(0px,calc((100% - 100% * var(--listen-zoom,1)) / 2))}
+.listen-zoom-bar{display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:10px 0 2px}
+.listen-zoom-btn{min-width:64px;min-height:52px;padding:8px 14px;border-radius:14px;
+  border:2px solid var(--line);background:var(--card2);color:var(--text);
+  font-size:24px;font-weight:900;line-height:1;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.listen-zoom-btn:active{transform:scale(.96)}
+.listen-zoom-btn:disabled{opacity:.35;cursor:default;transform:none}
+.listen-zoom-label{min-width:118px;text-align:center;font-size:14px;
+  font-weight:800;color:var(--muted)}
 .sheet-note-head{transition:fill .18s ease,stroke .18s ease,stroke-width .18s ease}
 .sheet-note-head.listen-current{fill:#2f8fe0!important;stroke:#0b4f7c;stroke-width:2.6}
 .sheet-note-head.listen-ok{fill:#2f9e44!important;stroke:#176b2c;stroke-width:1.6}
@@ -1428,6 +1441,17 @@ function normalizeThemePref(st){
   st.theme=info.theme; st.themeChosen=info.explicit;
   return st;
 }
+/* 1.1.1.16: zoom manual da partitura na gravação — passos fixos,
+   padrão 1 (100%, tamanho original), faixa 70%–200% */
+const LISTEN_ZOOM_STEPS=[0.7,0.85,1,1.15,1.3,1.5,1.75,2];
+function listenZoomSanitize(v){
+  const n=Number(v);
+  if(!isFinite(n)||n<=0)return 1;
+  let best=1,bd=1e9;
+  LISTEN_ZOOM_STEPS.forEach(function(z){
+    const d=Math.abs(z-n); if(d<bd){bd=d;best=z;}});
+  return best;
+}
 function syncClone(o){try{return JSON.parse(JSON.stringify(o==null?null:o));}catch(e){return null;}}
 function syncIsObj(o){return !!o&&typeof o==="object"&&!Array.isArray(o);}
 function syncUnionMap(a,b){
@@ -1608,6 +1632,11 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   const tw=(lt.explicit&&ct.explicit)?(newer===cloud?ct:lt)
     :lt.explicit?lt:ct.explicit?ct:{theme:DEFAULT_THEME,explicit:false};
   out.theme=tw.theme; out.themeChosen=tw.explicit;
+  /* zoom da partitura na gravação: preferência do lado mais recente,
+     com reserva do outro lado; nunca apaga o restante */
+  out.listenSheetZoom=listenZoomSanitize(
+    newer.listenSheetZoom!==undefined?newer.listenSheetZoom
+                                     :older.listenSheetZoom);
   out.activated=true;
   out._modifiedAt=Math.max(localTs,cloudTs);
   return out;
@@ -2174,7 +2203,7 @@ let S={done:{},xp:0,unlockAll:false,a4:440,theme:"auto",themeChosen:false,onboar
   profile:{name:"",username:"",photo:"",google:""},
   reminder:{enabled:false,time:"19:00"},
   streak:{count:0,last:"",days:[],freezes:1,freezeMonth:""},friends:[],
-  scores:{},review:{},seen21:false,seen22:false,accent:"azul",mig48:true,mig49:true,mig410:true,fontScale:1,reduceMotion:false,completionSound:true,seen30:false,seen31:false,pass:{},trophies:{},collectionCelebrated:false,moduleTrophiesCelebrated:undefined,referral:{claimed:{},welcomed:false},exams:{},ccb:{fav:{},done:{},titles:{}}};
+  scores:{},review:{},seen21:false,seen22:false,accent:"azul",mig48:true,mig49:true,mig410:true,fontScale:1,reduceMotion:false,completionSound:true,listenSheetZoom:1,seen30:false,seen31:false,pass:{},trophies:{},collectionCelebrated:false,moduleTrophiesCelebrated:undefined,referral:{claimed:{},welcomed:false},exams:{},ccb:{fav:{},done:{},titles:{}}};
 try{const raw=localStorage.getItem(KEY);
   if(raw){const old=JSON.parse(raw); S=Object.assign(S,old);
     S.profile=Object.assign({name:"",username:"",photo:"",google:""},old.profile||{});
@@ -2189,6 +2218,7 @@ try{const raw=localStorage.getItem(KEY);
        salvo, pois o padrao de S ja traz themeChosen=false) */
     const _ti=themePrefInfo(old); S.theme=_ti.theme; S.themeChosen=_ti.explicit;
     S.fontScale=old.fontScale||1; S.reduceMotion=!!old.reduceMotion;
+    S.listenSheetZoom=listenZoomSanitize(old.listenSheetZoom);
     S.seen30=!!old.seen30; S.seen31=!!old.seen31; S.pass=old.pass||{}; S.trophies=old.trophies||{}; S.referral=old.referral||{claimed:{},welcomed:false}; S.exams=old.exams||{};
     S.ccb=Object.assign({fav:{},done:{},titles:{}},old.ccb||{});
     if(!Array.isArray(S.friends))S.friends=[];}}catch(e){}
@@ -2386,44 +2416,40 @@ const NAMES=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá
 const LETTER=[0,0,1,1,2,3,3,4,4,5,5,6]; // dó ré mi fá sol lá si
 const SHARP=[0,1,0,1,0,0,1,0,1,0,1,0];
 function diatonic(m){return LETTER[m%12]+(Math.floor(m/12)-1)*7;}
-function sheetSVG(notes,prefix,opts){ prefix=prefix||'note';
-  /* opts.big: partitura ampliada da gravação/análise — pauta, notas e
-     marcações bem maiores (linhas curtas, ver painel de escuta) */
-  const big=!!(opts&&opts.big);
-  const W=big?(84+notes.length*58):Math.max(340,90+notes.length*46),
-        H=big?252:216, top=big?102:88, gap=big?15:11;
+function sheetSVG(notes,prefix){ prefix=prefix||'note';
+  const W=Math.max(340,90+notes.length*46), H=216, top=88, gap=11;
   const ref=diatonic(43); // Sol2 = linha de baixo da clave de fá
   const y=m=>top+4*gap-(diatonic(m)-ref)*(gap/2);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="Partitura">`;
   for(let i=0;i<5;i++)s+=`<line x1="14" x2="${W-14}" y1="${top+i*gap}" y2="${top+i*gap}" stroke="#33333a" stroke-width="1.3"/>`;
-  s+=`<text x="${big?14:18}" y="${top+3.4*gap}" font-size="${big?58:46}" fill="#1c1c1f">𝄢</text>`;
+  s+=`<text x="18" y="${top+3.4*gap}" font-size="46" fill="#1c1c1f">𝄢</text>`;
   s+=`<line x1="${W-20}" x2="${W-20}" y1="${top}" y2="${top+4*gap}" stroke="#33333a" stroke-width="1.3"/>
       <line x1="${W-15}" x2="${W-15}" y1="${top}" y2="${top+4*gap}" stroke="#33333a" stroke-width="4"/>`;
   notes.forEach((m,k)=>{
-    const x=(big?84:92)+k*((W-(big?118:130))/Math.max(1,notes.length-1||1)), yy=y(m);
+    const x=92+k*((W-130)/Math.max(1,notes.length-1||1)), yy=y(m);
     // linhas suplementares
     const steps=Math.round((diatonic(m)-ref));
     for(let st=-2;st>=steps;st-=2){const ly=top+4*gap-st*(gap/2);
-      s+=`<line x1="${x-(big?16:13)}" x2="${x+(big?16:13)}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="${big?1.7:1.3}"/>`;}
+      s+=`<line x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="1.3"/>`;}
     for(let st=10;st<=steps;st+=2){const ly=top+4*gap-st*(gap/2);
-      s+=`<line x1="${x-(big?16:13)}" x2="${x+(big?16:13)}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="${big?1.7:1.3}"/>`;}
-    if(SHARP[m%12])s+=`<text x="${x-(big?24:19)}" y="${yy+(big?7:5)}" font-size="${big?22:17}" fill="#1c1c1f">♯</text>`;
-    const up=yy>=top+2*gap, sx=up?x+(big?10.5:8):x-(big?10.5:8);
-    s+=`<line x1="${sx}" x2="${sx}" y1="${yy}" y2="${yy+(up?-(big?48:38):(big?48:38))}" stroke="#1c1c1f" stroke-width="${big?2.6:2}"/>`;
-    s+=`<ellipse id="${prefix}-${k}" class="sheet-note-head" cx="${x}" cy="${yy}" rx="${big?11.5:9}" ry="${big?8.2:6.4}"
+      s+=`<line x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="1.3"/>`;}
+    if(SHARP[m%12])s+=`<text x="${x-19}" y="${yy+5}" font-size="17" fill="#1c1c1f">♯</text>`;
+    const up=yy>=top+2*gap, sx=up?x+8:x-8;
+    s+=`<line x1="${sx}" x2="${sx}" y1="${yy}" y2="${yy+(up?-38:38)}" stroke="#1c1c1f" stroke-width="2"/>`;
+    s+=`<ellipse id="${prefix}-${k}" class="sheet-note-head" cx="${x}" cy="${yy}" rx="9" ry="6.4"
         fill="#1c1c1f" transform="rotate(-18 ${x} ${yy})"/>`;
-    s+=`<text x="${x}" y="${H-(big?12:10)}" font-size="${big?14.5:11.5}" font-weight="700" fill="#71717a" text-anchor="middle">${NAMES[m%12]}</text>`;
+    s+=`<text x="${x}" y="${H-10}" font-size="11.5" font-weight="700" fill="#71717a" text-anchor="middle">${NAMES[m%12]}</text>`;
     /* arcada bem visível: par = TALÃO ⊓ (começa no talão), ímpar = PONTA ∨ */
-    const by=big?26:24, bw=big?15:12, bh=big?21:17;
+    const by=24, bw=12, bh=17;
     if(k%2===0){
       s+=`<path d="M ${x-bw} ${by+bh} L ${x-bw} ${by} L ${x+bw} ${by} L ${x+bw} ${by+bh}"
-          fill="none" stroke="#18181b" stroke-width="${big?4.4:3.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if(k===0)s+=`<text x="${x}" y="${by+bh+(big?24:19)}" font-size="${big?13:10.5}" font-weight="900"
+          fill="none" stroke="#18181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if(k===0)s+=`<text x="${x}" y="${by+bh+19}" font-size="10.5" font-weight="900"
         fill="#18181b" text-anchor="middle">TALÃO</text>`;
     }else{
       s+=`<path d="M ${x-bw} ${by} L ${x} ${by+bh+1} L ${x+bw} ${by}"
-          fill="none" stroke="#18181b" stroke-width="${big?4.4:3.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if(k===1)s+=`<text x="${x}" y="${by+bh+(big?24:19)}" font-size="${big?13:10.5}" font-weight="900"
+          fill="none" stroke="#18181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if(k===1)s+=`<text x="${x}" y="${by+bh+19}" font-size="10.5" font-weight="900"
         fill="#18181b" text-anchor="middle">PONTA</text>`;
     }
   });
@@ -2662,7 +2688,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2959,7 +2985,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3063,7 +3089,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.15</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.16</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4645,7 +4671,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.16 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -8244,37 +8270,76 @@ else if(!S.seen21){
     return phrases;
   }
 
-  /* linhas curtas (4 notas) com pauta ampliada: leitura fácil durante
-     a gravação, sem precisar aproximar o celular do rosto */
-  const ROW_LEN=4;
+  /* estrofe inteira por linha, no tamanho original (antes da ampliação automática);
+     quem quiser maior usa o zoom manual do painel */
   function sheetHTML(i,which,notes){
     const phrases=phrasesFor(i,which,notes);
-    let base=0, row=0;
+    let base=0;
     const html=phrases.map((ph,p)=>{
       const title=which>=100
         ?"Partitura · Estrofe "+(which-99)
         :(phrases.length>1?"Estrofe "+(p+1)+" de "+phrases.length
                           :"Partitura da peça");
-      let out="";
-      for(let s=0;s<ph.length;s+=ROW_LEN){
-        const chunk=ph.slice(s,s+ROW_LEN);
-        let svg=sheetSVG(chunk,"listenTmp"+row,{big:true});
-        chunk.forEach((m,j)=>{
-          svg=svg.replace('id="listenTmp'+row+'-'+j+'"',
-                          'id="listen-note-'+(base+s+j)+'"');
-        });
-        out+=`<div class="sheet-box listen-sheet-phrase" data-phrase="${row}">
-          ${s===0?`<div class="sheet-title">${title}</div>`:""}${svg}
-          ${p===0&&s===0&&LESSONS[i]&&LESSONS[i].fing
-            ?`<div class="sheet-note">${LESSONS[i].fing}</div>`:""}
-        </div>`;
-        row++;
-      }
+      let svg=sheetSVG(ph,"listenTmp"+p);
+      ph.forEach((m,j)=>{
+        svg=svg.replace('id="listenTmp'+p+'-'+j+'"',
+                        'id="listen-note-'+(base+j)+'"');
+      });
       base+=ph.length;
-      return out;
+      return `<div class="sheet-box listen-sheet-phrase" data-phrase="${p}">
+        <div class="sheet-title">${title}</div>${svg}
+        ${p===0&&LESSONS[i]&&LESSONS[i].fing
+          ?`<div class="sheet-note">${LESSONS[i].fing}</div>`:""}
+      </div>`;
     }).join("");
-    return {html:html,phrases:phrases,rowLen:ROW_LEN,rowCount:row};
+    return {html:html,phrases:phrases};
   }
+
+  /* ===== zoom manual da partitura (só na gravação/análise) ===== */
+  function currentZoom(){return listenZoomSanitize(S.listenSheetZoom);}
+  function zoomBarHTML(){
+    const z=currentZoom(), idx=LISTEN_ZOOM_STEPS.indexOf(z);
+    return `<div class="listen-zoom-bar" role="group"
+        aria-label="Tamanho da partitura">
+      <button type="button" class="listen-zoom-btn" data-zoom-step="-1"
+        aria-label="Diminuir a partitura" ${idx<=0?"disabled":""}
+        onclick="listenSheetZoomStep(-1,this)">−</button>
+      <span class="listen-zoom-label">Partitura
+        <span class="listen-zoom-pct">${Math.round(z*100)}%</span></span>
+      <button type="button" class="listen-zoom-btn" data-zoom-step="1"
+        aria-label="Aumentar a partitura"
+        ${idx>=LISTEN_ZOOM_STEPS.length-1?"disabled":""}
+        onclick="listenSheetZoomStep(1,this)">+</button>
+    </div>`;
+  }
+  function applyZoomToWrap(wrap,z){
+    if(!wrap)return;
+    wrap.style.setProperty("--listen-zoom",String(z));
+    const pct=wrap.querySelector(".listen-zoom-pct");
+    if(pct)pct.textContent=Math.round(z*100)+"%";
+    const idx=LISTEN_ZOOM_STEPS.indexOf(z);
+    wrap.querySelectorAll(".listen-zoom-btn").forEach(function(b){
+      const d=Number(b.getAttribute("data-zoom-step"))||0;
+      b.disabled=(d<0&&idx<=0)||(d>0&&idx>=LISTEN_ZOOM_STEPS.length-1);
+    });
+  }
+  /* botões +/−: funcionam durante a gravação e no resultado (o clone
+     do painel mantém o onclick); a preferência fica salva em
+     S.listenSheetZoom e sincroniza como as demais preferências */
+  window.listenSheetZoomStep=function(dir,btn){
+    const wrap=btn&&btn.closest?btn.closest(".listen-sheet-wrap"):null;
+    const idx=LISTEN_ZOOM_STEPS.indexOf(currentZoom());
+    const next=Math.max(0,Math.min(LISTEN_ZOOM_STEPS.length-1,
+                                   idx+(dir>0?1:-1)));
+    const z=LISTEN_ZOOM_STEPS[next];
+    S.listenSheetZoom=z; save();
+    try{haptic(15);}catch(e){}
+    applyZoomToWrap(wrap,z);
+    /* durante a gravação, mantém a nota atual visível após o zoom */
+    if(panel&&wrap&&panel.scrollEl&&wrap.contains(panel.scrollEl))
+      requestAnimationFrame(function(){ensurePhraseVisible(true);});
+    return z;
+  };
 
   function scrollBehavior(){return S.reduceMotion?"auto":"smooth";}
   function scrollPanelIntoView(){
@@ -8288,23 +8353,44 @@ else if(!S.seen21){
 
   function ensurePhraseVisible(force){
     if(!panel||!listenState)return;
-    /* linha atual (4 notas) sempre visível com respiro: ao chegar na
-       última nota da linha, a próxima já aparece embaixo */
+    /* estrofe atual sempre visível com respiro; com zoom acima de
+       100%, a rolagem horizontal também acompanha a nota atual */
     const p=Math.min(panel.phraseEls.length-1,
       Math.floor(Math.min(listenState.idx,listenState.notes.length-1)/
-                 (panel.rowLen||panel.phraseLen)));
-    if(!force&&p===panel.scrolledPhrase)return;
-    panel.scrolledPhrase=p;
+                 panel.phraseLen));
     const wrap=panel.phraseEls[p], box=panel.scrollEl;
     if(!wrap||!box)return;
-    let top=0;
+    const phraseChanged=p!==panel.scrolledPhrase;
+    if(!force&&!phraseChanged&&currentZoom()<=1)return;
+    panel.scrolledPhrase=p;
+    let top=box.scrollTop, left=box.scrollLeft, need=false;
     try{
-      top=box.scrollTop+(wrap.getBoundingClientRect().top-
-                         box.getBoundingClientRect().top)-8;
-    }catch(e){top=Math.max(0,(wrap.offsetTop||0)-8);}
-    top=Math.max(0,top);
-    try{box.scrollTo({top:top,behavior:scrollBehavior()});}
-    catch(e){box.scrollTop=top;}
+      const br=box.getBoundingClientRect();
+      if(force||phraseChanged){
+        top=box.scrollTop+(wrap.getBoundingClientRect().top-br.top)-8;
+        need=true;
+      }
+      const noteEl=panel.noteEls[Math.min(listenState.idx,
+                                          panel.noteEls.length-1)];
+      if(noteEl&&currentZoom()>1){
+        const nr=noteEl.getBoundingClientRect();
+        if(nr.left<br.left+8||nr.right>br.right-8){
+          left=box.scrollLeft+(nr.left-br.left)
+               -box.clientWidth/2+nr.width/2;
+          need=true;
+        }
+      }else if(currentZoom()<=1&&box.scrollLeft!==0){
+        left=0; need=true;
+      }
+    }catch(e){
+      if(force||phraseChanged){
+        top=Math.max(0,(wrap.offsetTop||0)-8); need=true;
+      }
+    }
+    if(!need)return;
+    top=Math.max(0,top); left=Math.max(0,left);
+    try{box.scrollTo({top:top,left:left,behavior:scrollBehavior()});}
+    catch(e){box.scrollTop=top; box.scrollLeft=left;}
   }
 
   function paint(scroll){
@@ -8348,7 +8434,9 @@ else if(!S.seen21){
       <div class="listen-target" id="listen-target-note">—</div>
       <p class="small-note" id="listen-progress"
         style="text-align:center;margin:0"></p>
-      <div class="listen-sheet-wrap">
+      <div class="listen-sheet-wrap"
+        style="--listen-zoom:${currentZoom()}">
+        ${zoomBarHTML()}
         <div class="listen-sheet-scroll" id="listen-sheet-scroll"
           aria-label="Partitura da gravação">${sheet.html}</div>
         <div class="listen-sheet-legend" aria-hidden="true">
@@ -8364,7 +8452,7 @@ else if(!S.seen21){
       </div>`;
     panel={
       i:i,which:which,notes:notes,phrases:sheet.phrases,
-      phraseLen:sheet.phrases[0].length,rowLen:sheet.rowLen,
+      phraseLen:sheet.phrases[0].length,
       noteEls:notes.map((m,k)=>document.getElementById("listen-note-"+k)),
       phraseEls:Array.from(ui.querySelectorAll(".listen-sheet-phrase")),
       scrollEl:document.getElementById("listen-sheet-scroll"),
@@ -8484,7 +8572,8 @@ else if(!S.seen21){
 
   window.__listenSheet421={
     panel:function(){return panel;},
-    paint:paint,sheetHTML:sheetHTML,
+    paint:paint,sheetHTML:sheetHTML,zoomBarHTML:zoomBarHTML,
+    zoom:currentZoom,applyZoomToWrap:applyZoomToWrap,
     ensurePhraseVisible:ensurePhraseVisible,
     scrollPanelIntoView:scrollPanelIntoView
   };
@@ -8741,20 +8830,12 @@ else if(!S.seen21){
   };
 
   function sheetFor(test){
-    let rows="",base=0;
-    for(let s=0;s<test.notes.length;s+=4){
-      const chunk=test.notes.slice(s,s+4);
-      let svg=sheetSVG(chunk,"placeTmp"+s,{big:true});
-      chunk.forEach((m,j)=>{
-        svg=svg.replace('id="placeTmp'+s+'-'+j+'"',
-                        'id="place-note-'+(base+j)+'"');
-      });
-      base+=chunk.length;
-      rows+=`<div class="sheet-box" style="padding:10px 4px 4px;margin:0 0 10px">
-        ${s===0?'<div class="sheet-title" style="font-size:15px">Partitura de teste</div>':""}
-        ${svg}</div>`;
-    }
-    return rows+`
+    let svg=sheetSVG(test.notes,"placeTmp");
+    test.notes.forEach((m,j)=>{
+      svg=svg.replace('id="placeTmp-'+j+'"','id="place-note-'+j+'"');
+    });
+    return `<div class="sheet-box" style="padding:10px 4px 4px;margin:0 0 10px">
+      <div class="sheet-title">Partitura de teste</div>${svg}</div>
       <div class="listen-sheet-legend" aria-hidden="true">
         <span class="cur"><i></i>nota atual</span>
         <span class="ok"><i></i>certa</span>
