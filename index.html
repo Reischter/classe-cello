@@ -18,8 +18,13 @@
     explicit=valid&&(st.themeChosen===true||(st.themeChosen===undefined&&v!=="auto"));
     if(explicit&&v!=="auto")t=v;}
   document.documentElement.setAttribute("data-theme",t);
+  var gradMid={"grad-azul":"#04101f","grad-ceu":"#e8f3fc",
+    "grad-marsala":"#1d060e","grad-violeta":"#120722",
+    "grad-floresta":"#04150d","grad-grafite":"#0b0e13",
+    "grad-bronze":"#170c04","grad-oceano":"#02181b",
+    "grad-terracota":"#1a0b04"};
   var bg=t==="light"?"#ffffff":t==="amoled"?"#000000":t==="dark"?"#0f0f11"
-    :t==="grad-ceu"?"#e8f3fc":"#04101f";
+    :(gradMid[t]||"#04101f");
   document.documentElement.style.background=bg;
   document.documentElement.style.colorScheme=
     (t==="light"||t==="grad-ceu")?"light":"dark";
@@ -846,8 +851,10 @@ body.has-ads #premium-fab{bottom:184px}
 /* 1.1.1.9: splash acompanha o sistema: escuro = Azul Profundo com
    letras brancas; claro = branco/azul gradiente com letras azul-escuras */
 #splash{position:fixed;inset:0;z-index:999;overflow:hidden;cursor:pointer;color:#ffffff;
-  background:radial-gradient(760px 480px at 50% 38%,rgba(62,166,216,.30),transparent 65%),
-             linear-gradient(160deg,#0b2f5c 0%,#04101f 58%,#000000 100%);
+  background:radial-gradient(760px 480px at 50% 38%,
+               color-mix(in srgb,var(--accent) 30%,transparent),transparent 65%),
+             linear-gradient(160deg,var(--grad-top,#0b2f5c) 0%,
+               var(--grad-mid,#04101f) 58%,#000000 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   transition:opacity .5s ease,transform .5s ease}
 #splash.splash-out{opacity:0;transform:scale(1.03);pointer-events:none}
@@ -879,6 +886,16 @@ html[data-theme="grad-ceu"] #splash .splash-name span,
 html[data-theme="light"] #splash .splash-name span{color:#0b3a63}
 html[data-theme="grad-ceu"] #splash .splash-tag,
 html[data-theme="light"] #splash .splash-tag{color:rgba(11,58,99,.85)}
+/* 1.1.1.22: abertura no tema escolhido -- escuro neutro e AMOLED
+   preto (antes caiam no gradiente azul fixo); gradientes usam
+   --grad-top/--grad-mid do tema (Marsala, Violeta etc.) */
+html[data-theme="dark"] #splash{
+  background:radial-gradient(760px 480px at 50% 38%,
+               color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%),
+             linear-gradient(160deg,#26262b 0%,#0f0f11 58%,#000000 100%)}
+html[data-theme="amoled"] #splash{background:#000000}
+html[data-theme="amoled"] #splash .splash-name{text-shadow:none}
+html[data-theme="amoled"] #splash .splash-tag{color:rgba(255,255,255,.82)}
 
 /* ===== v4.6: card "hora da prática" ===== */
 .practice-cello{width:104px;height:208px;margin:0 auto;position:relative;
@@ -1508,7 +1525,8 @@ html[data-theme="amoled"] .volume-divider{background:#000000;
 .welcome-modal .card{background:var(--card);color:var(--text)}
 html[data-theme="light"] .welcome-bg{background:rgba(24,24,27,.42)}
 html[data-theme="light"] .welcome-modal .seg button.sel{color:var(--accent-d)}
-html[data-theme^="grad-"] .welcome-bg{background:rgba(0,0,0,.55);
+html[data-theme^="grad-"] .welcome-bg{
+  background:color-mix(in srgb,var(--grad-mid) 62%,rgba(0,0,0,.55));
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 html[data-theme^="grad-"] .welcome-modal .welcome-book,
 html[data-theme^="grad-"] .welcome-modal .field input,
@@ -2881,7 +2899,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.21 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.22 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -3178,7 +3196,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.21 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.22 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3282,7 +3300,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.21</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.22</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4864,7 +4882,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.21 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.22 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -6169,12 +6187,12 @@ function themeIconFor(t){
 function gradThemeLabel(t){
   return isGradTheme(t)?"Tema "+GRAD_THEMES[t].name:"";}
 /*grad-pure-end*/
-function gradientThemesHTML(){
+function gradientThemesHTML(after){
   return `<div class="field"><label>Temas em gradiente</label>
     <div class="grad-grid">${Object.keys(GRAD_THEMES).map(k=>{
       const g=GRAD_THEMES[k];
       return `<button class="grad-swatch ${S.theme===k?"sel":""}"
-        data-grad-btn="${k}" onclick="setTheme('${k}')"
+        data-grad-btn="${k}" onclick="setTheme('${k}')${after||""}"
         aria-label="Tema ${g.name}">
         <span class="grad-face" style="background:linear-gradient(160deg,${g.top} 0%,${g.mid} 58%,${g.end||"#000000"} 100%)">
           <span class="grad-dot" style="background:${g.accent}"></span></span>
@@ -6289,6 +6307,14 @@ function shadeHex(hex,factor){
   return "#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");
 }
 function accentPair(){
+  /* 1.1.1.22: sem cor propria escolhida, o destaque acompanha o
+     tema em gradiente (antes ficava azul #3ea6d8 em Marsala etc.,
+     tingindo bordas/selecoes da boas-vindas de azul) */
+  if(!S.accentChosen&&typeof resolvedTheme==="function"
+     &&isGradTheme(resolvedTheme())){
+    const g=GRAD_THEMES[resolvedTheme()].accent;
+    return {c:g,d:shadeHex(g,0.72)};
+  }
   if(S.accent==="custom"){
     const c=accentCustomValue();
     return {c,d:shadeHex(c,0.72)};
@@ -6353,6 +6379,7 @@ openStand=function(i){
 };
 /* ===================== v3.1: tela de boas-vindas ===================== */
 showOnboarding=function(){
+  try{applyTheme();}catch(e){} /* abre ja no tema escolhido */
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg welcome-bg"><div class="modal welcome-modal">
     <div style="text-align:center"><img src="${themeIconFor(resolvedTheme())}"
@@ -6384,7 +6411,7 @@ showOnboarding=function(){
       <button class="${S.theme==="light"?"sel":""}" onclick="S.theme='light';S.themeChosen=true;save();applyTheme();showOnboarding()">☀️ Claro</button>
       <button class="${S.theme==="dark"?"sel":""}" onclick="S.theme='dark';S.themeChosen=true;save();applyTheme();showOnboarding()">🌙 Escuro</button>
       <button class="${S.theme==="amoled"?"sel":""}" onclick="S.theme='amoled';S.themeChosen=true;save();applyTheme();showOnboarding()">⚫ AMOLED</button>
-    </div></div>
+    </div>${gradientThemesHTML(";showOnboarding()")}</div>
     <button class="btn secondary" onclick="askMic()">🎙️ Permitir microfone (afinador e correção)</button>
     <div class="field"><label>Lembrete diário de estudo</label>
       <input type="time" id="ob-time" value="${S.reminder.time||"19:00"}"></div>

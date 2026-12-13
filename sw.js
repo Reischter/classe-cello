@@ -1,4 +1,4 @@
-const CACHE = "classe-cello-v1.1.1.21";
+const CACHE = "classe-cello-v1.1.1.22";
 const ASSETS = ["./", "index.html", "samples.js", "icon.png", "icon-light.png", "icon-dark.png", "icon-amoled.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "convite.html"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
