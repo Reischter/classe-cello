@@ -1497,6 +1497,31 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   out.trophies=syncUnionEarliest(local.trophies,cloud.trophies);
   out.lessonXp=syncNestedUnion(local.lessonXp,cloud.lessonXp);
   out.quizState=syncNestedUnion(local.quizState,cloud.quizState);
+  /* sorteio de perguntas: ciclo visto em união, answeredEver em OR,
+     tentativa atual do lado mais recente */
+  out.quizDraw={};
+  [local.quizDraw,cloud.quizDraw].forEach(function(m){
+    if(syncIsObj(m))Object.keys(m).forEach(function(k){
+      const d=syncIsObj(m[k])?m[k]:{};
+      const cur=out.quizDraw[k]||{ids:[],opts:[],seen:[],last:[],answeredEver:false};
+      const seen={};
+      (cur.seen||[]).concat(Array.isArray(d.seen)?d.seen:[])
+        .forEach(function(id){if(id)seen[id]=1;});
+      cur.seen=Object.keys(seen);
+      cur.answeredEver=!!(cur.answeredEver||d.answeredEver);
+      out.quizDraw[k]=cur;
+    });});
+  const newerDraw=syncIsObj(newer.quizDraw)?newer.quizDraw:{};
+  const olderDraw=syncIsObj(older.quizDraw)?older.quizDraw:{};
+  Object.keys(out.quizDraw).forEach(function(k){
+    const src=(newerDraw[k]&&Array.isArray(newerDraw[k].ids)&&newerDraw[k].ids.length===3)
+      ?newerDraw[k]:olderDraw[k];
+    if(src){
+      out.quizDraw[k].ids=syncClone(src.ids||[]);
+      out.quizDraw[k].opts=syncClone(src.opts||[]);
+      out.quizDraw[k].last=syncClone(src.last||[]);
+    }
+  });
   out.gate416=syncNestedMax(local.gate416,cloud.gate416);
   out.pass=syncNestedMax(local.pass,cloud.pass);
   out.scores=syncMaxMap(local.scores,cloud.scores);
@@ -1560,6 +1585,16 @@ function syncMergeProgress(local,cloud,cloudUpdatedAt){
   const ri=[local.resumeIdx,cloud.resumeIdx].filter(function(v){
     return Number.isInteger(v);});
   out.resumeIdx=ri.length?Math.max.apply(null,ri):null;
+  /* 1.1.1.14: a mescla nunca rebaixa a retomada — o ponteiro vale
+     pelo menos a progressão natural do progresso mesclado (1ª lição
+     não concluída). Nuvem antiga com resumeIdx=0 não puxa quem já
+     está na lição 16 de volta para a 1. */
+  (function(){
+    const done=out.done||{};
+    let nat=0; while(done[nat])nat++;
+    if(nat>0&&(out.resumeIdx===null||out.resumeIdx<nat))
+      out.resumeIdx=nat;
+  })();
   /* perfil: mais recente, preenchendo campos vazios com o outro lado */
   out.profile=Object.assign({},syncClone(older.profile||{}),syncClone(newer.profile||{}));
   ["name","username","photo","google"].forEach(function(k){
@@ -2196,14 +2231,17 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show"
   clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
 const doneCount=()=>LESSONS.filter((_,i)=>S.done[i]).length;
 const currentIdx=()=>{
-  /* v4.24: ponteiro de retomada do nivelamento — "Continue de onde
-     parou" aponta para a 1ª lição da seção recomendada, mesmo que ela
-     já esteja concluída (refazer o teste e cair atrás não apaga nada).
-     O ponteiro avança ao concluir a lição apontada e some ao alcançar
-     a progressão natural. */
+  /* 1.1.1.14: "Continue de onde parou" NUNCA regride. A progressão
+     natural (1ª lição não concluída) é o piso: um ponteiro antigo do
+     nivelamento ou vindo de outro aparelho (ex.: resumeIdx=0 com as
+     lições 1–15 já concluídas) não pode puxar a retomada para a
+     lição 1. O ponteiro só vale quando está À FRENTE da progressão
+     natural (nivelamento dispensou seções). */
+  const nat=LESSONS.findIndex((_,j)=>!S.done[j]);
+  const natural=nat<0?LESSONS.length-1:nat;
   const r=S.resumeIdx;
-  if(Number.isInteger(r)&&r>=0&&r<LESSONS.length)return r;
-  const i=LESSONS.findIndex((_,j)=>!S.done[j]);return i<0?LESSONS.length-1:i;};
+  if(Number.isInteger(r)&&r>natural&&r<LESSONS.length)return r;
+  return natural;};
 const unlocked=i=>S.unlockAll||i===0||!!S.done[i]||!!S.done[i-1];
 function refreshHeader(){
   $("#stat-xp").textContent=S.xp;
@@ -2618,7 +2656,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.13 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2915,7 +2953,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.13 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3019,7 +3057,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.13</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.14</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -3995,20 +4033,42 @@ function ensureSamples(){
   });
 }
 document.addEventListener("pointerdown",()=>ensureSamples(),{once:true});
-function nearestRoot(midi){
+/* 1.1.1.14 — CORREÇÃO DE ALTURA DAS AMOSTRAS: medição espectral de
+   samples.js (decodificando cada MP3) mostrou que TODAS as amostras
+   soam exatamente UMA OITAVA ACIMA do rótulo: a amostra "66" é um
+   Fá#5 (740 Hz), não Fá#4 (370 Hz); a "36" é Dó3, não Dó2 — sem
+   energia na fundamental rotulada, pico forte em 2×f0. Com o cálculo
+   antigo (playbackRate pela distância ao rótulo), cada nota tocava
+   uma oitava acima do escrito e as alterações pareciam erradas
+   (Fá# soando fora do lugar). A altura real da amostra é
+   rótulo+12; a escolha da amostra e a transposição usam a altura
+   real, então a frequência produzida é exatamente a do MIDI pedido
+   (Fá#4 = 370 Hz), para naturais, sustenidos e bemóis, em lição,
+   estrofe, modo estante e referência do afinador (tudo passa por
+   celloNote). O fallback sintetizado (mf) já estava correto. */
+const SAMPLE_PITCH_OFFSET=12;
+function samplePlan(midi){
   let best=SAMPLE_ROOTS[0];
-  SAMPLE_ROOTS.forEach(r=>{if(Math.abs(r-midi)<Math.abs(best-midi))best=r;});
-  return best;
+  SAMPLE_ROOTS.forEach(r=>{
+    if(Math.abs((r+SAMPLE_PITCH_OFFSET)-midi)
+      <Math.abs((best+SAMPLE_PITCH_OFFSET)-midi))best=r;});
+  const actualRoot=best+SAMPLE_PITCH_OFFSET;
+  return {labelRoot:best,actualRoot:actualRoot,
+    rate:Math.pow(2,(midi-actualRoot)/12),
+    freq:440*Math.pow(2,(midi-69)/12)};
 }
+window.__ccSamplePlan=samplePlan;
+function nearestRoot(midi){return samplePlan(midi).labelRoot;}
 function celloNote(midi,when,dur,vol,dir){
   const ac=audio(), t=when||ac.currentTime;
   ensureSamples();
-  const root=nearestRoot(midi);
+  const plan=samplePlan(midi);
+  const root=plan.labelRoot;
   const buf=_sampleBuffers[root+"_"+(dir==="g"?"g":"d")]
         ||_sampleBuffers[root+"_d"]||_sampleBuffers[root+"_g"];
   if(!buf){synthNote(midi,t,dur,vol);return null;}
   const src=ac.createBufferSource(); src.buffer=buf;
-  src.playbackRate.value=Math.pow(2,(midi-root)/12)*((S.a4||440)/440);
+  src.playbackRate.value=plan.rate*((S.a4||440)/440);
   const g=ac.createGain(), v=vol||0.55;
   const rel=Math.min(0.35,Math.max(0.12,dur*0.35));
   g.gain.setValueAtTime(0,t);
@@ -4579,7 +4639,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.13 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -7515,6 +7575,7 @@ else if(!S.seen21){
   }
   function quizAnswered(i){
     if(((S.lessonXp||{})[i]||{}).quiz)return true;
+    if(((S.quizDraw||{})[i]||{}).answeredEver)return true;
     return quizEntries(i).every(e=>e&&e.c);
   }
   function quizFirstTry(i){
@@ -8500,7 +8561,13 @@ else if(!S.seen21){
     S.skipped0=startSection>0;
     S.placementStart=startSection;
     S.placementDone=true;
-    S.resumeIdx=startSection*12;
+    /* 1.1.1.14: refazer o nivelamento caindo atrás não regride a
+       retomada de quem já avançou — vale o maior entre a seção
+       recomendada e a progressão natural atual. */
+    (function(){
+      let nat=0; while(nat<LESSONS.length&&S.done[nat])nat++;
+      S.resumeIdx=Math.max(startSection*12,Math.min(nat,LESSONS.length-1));
+    })();
     S.placementResult={
       date:new Date().toISOString(),
       score:(P&&P.answered)?P.score:null,
@@ -9090,7 +9157,7 @@ else if(!S.seen21){
   const _completeLessonOrig424=completeLesson;
   completeLesson=function(i){
     _completeLessonOrig424(i);
-    if(!Number.isInteger(S.resumeIdx)||i!==S.resumeIdx)return;
+    if(!Number.isInteger(S.resumeIdx)||i<S.resumeIdx)return;
     const view=document.getElementById("view-lesson");
     if(!view||!view.innerHTML.includes("done-screen"))return;
     S.resumeIdx=i+1;
@@ -10735,6 +10802,441 @@ function authEscapeHtml(s){
     setTimeout(function(){
       publishProfile(true).then(acceptPendingInvite).then(loadFriends);
     },900);
+})();
+
+/* ===================== 1.1.1.14: perguntas variadas a cada lição =====================
+   Pedido do Lucas: as 3 perguntas eram sempre as mesmas. Agora cada lição
+   tem um BANCO amplo de perguntas gerado do conteúdo real dela (objetivo,
+   teoria com lacunas, passo a passo, notas da partitura, digitação, dica,
+   referência Dotzauer, andamento) + perguntas do tema da seção. A cada
+   abertura/tentativa sorteiam-se 3 perguntas diferentes, com ordem das
+   perguntas e das alternativas embaralhada, sem repetir o trio anterior
+   e sem repetir perguntas até esgotar o banco (ciclo guardado em
+   S.quizDraw, sincronizado). Tentativa parcial em andamento é preservada
+   (não dá para fugir de um erro reabrindo a lição para farmar o XP de
+   primeira); trio concluído vira revisão com perguntas novas, sem XP
+   novo e sem desfazer o gate (answeredEver). Regras intactas: 3
+   perguntas, 50 XP proporcional (0/17/33/50), gravação >=70% (80% na
+   final da seção), Seção 0 com o mesmo sorteio. */
+/*1114-pure-start*/
+function qzStrip(s){
+  return String(s==null?"":s).replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
+}
+function qzEsc(s){
+  return qzStrip(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function qzTrunc(s,n){
+  s=qzStrip(s);
+  return s.length>n?s.slice(0,n-1).trim()+"…":s;
+}
+function qzNorm(s){
+  return qzStrip(s).toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+}
+function qzHash(s){
+  let h=5381;
+  for(let k=0;k<s.length;k++)h=((h<<5)+h+s.charCodeAt(k))>>>0;
+  return h.toString(36);
+}
+function qzShuffle(arr,rng){
+  const a=arr.slice(), r=rng||Math.random;
+  for(let k=a.length-1;k>0;k--){
+    const j=Math.floor(r()*(k+1));
+    const t=a[k]; a[k]=a[j]; a[j]=t;
+  }
+  return a;
+}
+/* sorteio estratificado: no máximo 1 pergunta genérica/de seção por trio
+   e categorias variadas, para o trio ser da lição — nunca um trio padrão */
+function qzPickTrio(bank,seen,last,rng){
+  const seenSet={}, lastSet={};
+  (seen||[]).forEach(id=>{seenSet[id]=1;});
+  (last||[]).forEach(id=>{lastSet[id]=1;});
+  let pool=bank.filter(q=>!seenSet[q.id]&&!lastSet[q.id]);
+  if(pool.length<3)pool=bank.filter(q=>!seenSet[q.id]);
+  if(pool.length<3)pool=bank.filter(q=>!lastSet[q.id]);
+  if(pool.length<3)pool=bank.slice();
+  const sameSet=ids=>ids.length===3&&(last||[]).length===3
+    &&ids.every(id=>lastSet[id]);
+  for(let attempt=0;attempt<40;attempt++){
+    const shuffled=qzShuffle(pool,rng);
+    const picked=[], cats={};
+    let generic=0;
+    const tryPick=(q,strict)=>{
+      if(picked.length>=3||picked.includes(q))return;
+      const isGen=q.cat==="secao"||q.cat==="geral";
+      if(strict&&cats[q.cat])return;
+      if(isGen&&generic>=1&&bank.length>6)return;
+      picked.push(q); cats[q.cat]=1; if(isGen)generic++;
+    };
+    shuffled.forEach(q=>tryPick(q,true));
+    shuffled.forEach(q=>tryPick(q,false));
+    if(picked.length===3&&!sameSet(picked.map(q=>q.id)))return picked;
+    if(attempt===39)return picked.slice(0,3);
+  }
+  return pool.slice(0,3);
+}
+/*1114-pure-end*/
+(function quizVariado(){
+  const NOTE_NAMES=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá#","Si"];
+  const NOTE_LETTERS=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const OPEN_STRINGS={36:"Dó",43:"Sol",50:"Ré",57:"Lá"};
+  /* perguntas do tema de cada seção (dificuldade acompanha o nível) */
+  const SECTION_QUIZ=[
+   [["Qual peça sustenta as cordas e transmite a vibração ao tampo?","O cavalete","O estandarte","A voluta","O cavalete é a ponte entre as cordas e o corpo do cello."],
+    ["Para que servem os efes?","Deixar o som sair do corpo","Prender as cordas","Regular a altura do cello","Os efes são as aberturas da caixa de ressonância."],
+    ["O ajuste fino da afinação é feito onde?","Nos microafinadores, no estandarte","Nas cravelhas","No espigão","Cravelha é o ajuste grosso; microafinador, o fino."],
+    ["Para que serve o breu?","Fazer a crina agarrar a corda e produzir som","Lustrar o verniz","Proteger da umidade","Sem breu a crina patina na corda e não há som."]],
+   [["O ponto de contato do arco fica em qual faixa?","Entre o cavalete e o espelho","Sobre o espelho","Colado no cavalete","Perto do cavalete o som brilha; perto do espelho, suaviza."],
+    ["Para o som não 'passear', o arco deve andar:","Paralelo ao cavalete","Em diagonal sobre a corda","Só com a ponta","Arco paralelo mantém o ponto de contato e o foco do som."],
+    ["Na troca de corda, quem muda de nível é:","O cotovelo, com o braço inteiro","Só o pulso","O ombro","O braço muda de plano; o pulso só acompanha."],
+    ["O som nasce da combinação de:","Velocidade do arco, peso e ponto de contato","Força e pressa","Só do peso do braço","Dosar os três é o que faz o som cheio e limpo."]],
+   [["Na 1ª posição, os dedos pilares do violoncelo são:","1, 3 e 4","Só o dedo 2","1 e 2 apenas","Solta–1–3–4 é o desenho básico de cada corda."],
+    ["O polegar da mão esquerda, atrás do braço, deve:","Apenas encostar, sem apertar","Apertar como uma pinça","Ficar sobre as cordas","Ele é referência de posição, não uma pinça."],
+    ["A mão esquerda trabalha em forma de:","'C', com os dedos caindo de cima","Punho fechado","Mão espalmada no braço","A forma de C deixa os dedos prontos e a mão livre."],
+    ["Para conferir uma nota da 1ª posição, o melhor ouvido é:","Comparar com a corda solta vizinha","Apertar mais o dedo","Olhar o espelho","Cordas soltas são a referência de afinação do método."]],
+   [["Arpejo é:","O acorde tocado nota a nota","Uma escala rápida","Duas cordas ao mesmo tempo","Dó–Mi–Sol–Dó, por exemplo, é o arpejo da tônica."],
+    ["Na escala maior, os semitons ficam entre os graus:","3–4 e 7–8","1–2 e 5–6","2–3 e 6–7","Tom-tom-semitom-tom-tom-tom-semitom."],
+    ["O padrão de dedos da escala em cada corda, na 1ª posição, é:","Solta–1–3–4","1–2–3–4 sempre","Só dedos 1 e 4","O mesmo desenho se repete nas quatro cordas."],
+    ["A tônica de uma escala é:","A nota que dá nome à tonalidade","A nota mais aguda","A última corda solta","É a 'casa' da escala: começa e termina nela."]],
+   [["Frasear uma melodia é como:","Falar uma frase, com respiração e direção","Tocar tudo no mesmo volume","Acelerar até o fim","Respire antes, direcione ao ponto alto e relaxe no fim."],
+    ["Para crescer o som (crescendo) com o arco, você:","Acelera o arco e dosa mais peso","Aperta a crina contra a corda","Toca só na ponta","Velocidade de arco cria dinâmica e direção."],
+    ["Gravar-se tocando e escutar ajuda porque:","O ouvido de fora percebe o que o de dentro não percebe","Substitui o estudo diário","Afina o instrumento","Escutar a gravação mostra ritmo, som e fraseado reais."],
+    ["Cantabile quer dizer tocar:","De forma cantável, como uma canção","Muito rápido","Com o arco saltando","Melodia ligada e expressiva, como uma voz cantando."]],
+   [["Na 2ª posição, o dedo 1 fica onde antes estava:","O dedo 3 da 1ª posição","O dedo 2 da 1ª posição","O dedo 4 da 1ª posição","Um tom acima da 1ª posição."],
+    ["A referência para pousar na 2ª posição é:","O dedo 1, conferido pelo ouvido","Olhar a mão o tempo todo","O polegar apertado","Pouse a mão e confira a nota do dedo 1."],
+    ["O deslize da mudança de posição acontece:","No fim do tempo anterior, como nota-guia","Com o arco parado","Depois de pousar, corrigindo","A nota-guia rápida esconde a mudança dentro do ritmo."],
+    ["Durante a mudança, o polegar deve:","Acompanhar atrás do braço, sem apertar","Travar o braço","Sair do braço","Polegar apertado trava a mão e desafina a chegada."]],
+   [["Extensão para trás é feita com:","O dedo 1 esticando um semitom atrás","O dedo 4 para frente","A mão inteira mudando de posição","A mão fica na posição e só o dedo 1 alcança atrás."],
+    ["Cromatismo é a sequência de notas por:","Semitons","Tons inteiros","Quartas","Cada nota um semitom acima da anterior."],
+    ["Na 3ª posição, as distâncias entre os dedos ficam:","Menores que na 1ª posição","Iguais às da 1ª posição","Maiores que na 1ª posição","Quanto mais perto do cavalete, mais juntas as notas."],
+    ["Para conferir a 3ª posição, um bom recurso é:","Comparar com a corda solta vizinha","Apertar o polegar","Tocar mais forte","A corda solta vizinha confirma a nota de chegada."]],
+   [["Vibrato é:","A oscilação regular do dedo que varia a altura da nota","Sacudir o arco","Apertar e soltar a corda","Oscilação controlada de dedo e antebraço, sem apertar o polegar."],
+    ["Um harmônico natural sai quando o dedo:","Encosta leve num nó da corda, sem apertar até o espelho","Aperta a corda com força","Toca a corda solta","Toque leve no ponto certo faz a corda vibrar em partes."],
+    ["Para começar o vibrato, o estudo certo é:","Lento e amplo, acelerando aos poucos","Rápido e apertado desde o início","Só com o pulso travado","Largura e velocidade se constroem devagar e relaxado."],
+    ["Na 4ª posição, um cuidado importante é:","Não apertar o polegar ao chegar perto do corpo do cello","Levantar o ombro esquerdo","Usar só o dedo 4","A mão chega perto do corpo; ombro e polegar relaxados."]],
+   [["Na clave de tenor, a linha do meio da pauta é:","O Dó central","O Fá","O Sol","A clave de tenor centra o Dó na linha do meio."],
+    ["A clave de tenor é usada para:","Ler notas agudas sem muitas linhas suplementares","Tocar mais rápido","Substituir a clave de fá sempre","Ela facilita a leitura no registro agudo do cello."],
+    ["Na 5ª posição, as distâncias entre os dedos são:","Bem curtas, exigindo precisão","Iguais às da 1ª posição","Enormes","Perto do cavalete, um milímetro já muda a afinação."],
+    ["Mudança longa de posição pede:","Nota-guia e ouvido mirando a chegada","Salto sem referência","Arco parado no meio","Preparar, deslizar leve e pousar já afinado."]],
+   [["Em cordas duplas, o arco precisa:","Equilibrar o peso entre as duas cordas","Apertar só a corda aguda","Tocar uma corda de cada vez","As duas cordas soam juntas, com o mesmo cuidado."],
+    ["Martelé é o golpe de arco:","Atacado e marcado, com o arco parando entre as notas","Saltando sobre a corda","Ligado e suave","Ataque claro, nota curta e separada."],
+    ["Spiccato é quando o arco:","Salta levemente sobre a corda","Desliza sem sair da corda","É tocado com os dedos","O arco quica controlado, nota a nota."],
+    ["Legato significa tocar:","Ligado, sem interrupção entre as notas","Separado e curto","Com pizzicato","O arco continua andando e as notas se emendam."]],
+   [["Antes de tocar um estudo do Dotzauer, identifique:","A dificuldade principal que ele trabalha","Só o andamento","A última nota","Cada estudo tem um foco: é ele que você treina."],
+    ["Estudar um estudo em camadas é:","Dedos em pizzicato, arco devagar e depois como está escrito","Tocar inteiro rápido várias vezes","Só ler a partitura","Camadas separam dificuldade de dedo, de arco e de frase."],
+    ["Planejar o arco de uma frase serve para:","Não ficar sem arco no fim da ligadura","Tocar mais forte","Evitar o talão","Distribuir o arco entre as notas ligadas."],
+    ["Num trecho difícil do estudo, o certo é:","Isolar o trecho, devagar com metrônomo","Repetir a peça inteira rápido","Pular o trecho","Trecho isolado e lento vira trecho limpo no andamento."]],
+   [["Na posição do polegar, o polegar:","Vai sobre a corda, como uma pestana móvel","Continua atrás do braço","Sai do instrumento","Ele vira referência e toca notas no registro agudo."],
+    ["A referência clássica da posição do polegar é:","O harmônico da oitava da corda","A voluta","O cavalete","O polegar pousa onde a corda vibra na metade."],
+    ["Sobre o polegar, os dedos que trabalham são principalmente:","1, 2 e 3","Só o dedo 4","Nenhum, só o polegar","Dedos 1–2–3 acima do polegar, em distâncias curtas."],
+    ["Ornamento bem tocado é aquele que:","Enfeita sem atrasar o pulso da frase","Para a música para aparecer","Substitui a nota principal","Ornamento é enfeite dentro do tempo, não interrupção."]]
+  ];
+  const GENERIC_QUIZ=[
+   ["O símbolo ⊓ sobre a nota significa o quê?","Talão: arco para baixo","Ponta: arco para cima","Pizzicato","⊓ é o talão, arco para baixo."],
+   ["O símbolo ∨ sobre a nota significa o quê?","Ponta: arco para cima","Talão: arco para baixo","Harmônico","∨ é a ponta, arco para cima."],
+   ["Qual é a ordem das cordas, da mais grave para a mais aguda?","Dó – Sol – Ré – Lá","Lá – Ré – Sol – Dó","Sol – Dó – Lá – Ré","C–G–D–A, cada uma uma quinta acima da anterior."],
+   ["Qual é a melhor forma de estudar um trecho difícil?","Devagar, com metrônomo, acelerando só quando sair limpo","O mais rápido possível desde o início","Só ouvindo, sem tocar","Devagar e limpo primeiro; velocidade vem depois."]];
+  const _prevLessonQuiz=lessonQuiz;
+  const bankCache={};
+  let boldPool=null;
+  function noteLabel(m){
+    return NOTE_LETTERS[((m%12)+12)%12]+(Math.floor(m/12)-1)
+      +" ("+NOTE_NAMES[((m%12)+12)%12]+")";
+  }
+  function collectBoldTerms(){
+    if(boldPool)return boldPool;
+    const seen={}, out=[];
+    LESSONS.forEach(l=>{
+      (l.theory||[]).forEach(p=>{
+        const re=/<b>(.*?)<\/b>/g; let m;
+        while((m=re.exec(p))){
+          const t=qzStrip(m[1]);
+          const key=qzNorm(t);
+          if(t.length>=3&&t.length<=42&&!seen[key]){seen[key]=1;out.push(t);}
+        }
+      });
+    });
+    boldPool=out;
+    return out;
+  }
+  /* valores de outras lições para alternativas: mesma seção primeiro */
+  function otherValues(i,field,count,exclude){
+    const own=LESSONS[i], out=[], used={};
+    const ownVal=qzNorm(typeof own[field]==="string"?own[field]:"");
+    if(ownVal)used[ownVal]=1;
+    (exclude||[]).forEach(v=>{used[qzNorm(v)]=1;});
+    const order=LESSONS.map((l,j)=>j).filter(j=>j!==i).sort((a,b)=>{
+      const sa=LESSONS[a].u===own.u?0:1, sb=LESSONS[b].u===own.u?0:1;
+      return sa-sb||Math.abs(a-i)-Math.abs(b-i);
+    });
+    for(const j of order){
+      if(out.length>=count)break;
+      const v=LESSONS[j][field];
+      if(typeof v!=="string"||!qzStrip(v))continue;
+      const key=qzNorm(v);
+      if(used[key])continue;
+      used[key]=1; out.push(v);
+    }
+    return out;
+  }
+  function quizBankFor(i){
+    if(bankCache[i])return bankCache[i];
+    const l=LESSONS[i];
+    if(!l)return [];
+    const bank=[], seenQ={};
+    function add(cat,q,correct,distractors,why){
+      const opts=[correct].concat(distractors||[])
+        .map(v=>qzEsc(qzTrunc(v,150)));
+      const uniq=[];
+      opts.forEach(o=>{if(o&&!uniq.includes(o))uniq.push(o);});
+      if(uniq.length<3)return;
+      const key=qzNorm(q)+"|"+qzNorm(correct);
+      if(!qzNorm(q)||seenQ[key])return;
+      seenQ[key]=1;
+      bank.push({id:cat+"-"+qzHash(key+"|"+qzNorm(correct)),
+        cat:cat,q:qzEsc(q),opts:uniq.slice(0,3),a:0,
+        why:qzEsc(why||"")});
+    }
+    /* perguntas específicas já existentes (teoria e Volume 1) e a
+       pergunta própria da lição, quando houver */
+    if(l.u===0||(i>=36&&i<60)){
+      try{
+        (_prevLessonQuiz(i)||[]).forEach(item=>{
+          if(item&&item.q)add("base",item.q,item.opts[item.a],
+            item.opts.filter((_,j)=>j!==item.a),item.why);
+        });
+      }catch(e){}
+    }
+    if(l.quiz&&l.quiz[0]){
+      add("base",l.quiz[0],l.quiz[1][l.quiz[2]],
+        l.quiz[1].filter((_,j)=>j!==l.quiz[2]),l.quiz[3]);
+    }
+    /* conteúdo real da lição */
+    add("objetivo","Qual é o objetivo principal desta lição?",
+      l.goal,otherValues(i,"goal",2),
+      "É o objetivo declarado no início da lição: "+qzTrunc(l.goal,110));
+    add("tema","O tema central desta lição é:",
+      l.t,otherValues(i,"t",2),
+      "Esta é a lição “"+l.t+"”, da "+sectionTitle(l.u)+".");
+    add("referencia","Esta lição acompanha qual referência do método?",
+      l.ref,otherValues(i,"ref",2),
+      "Referência da lição: "+l.ref+".");
+    if(l.u>0){
+      add("digitacao","Qual digitação/referência acompanha a partitura desta lição?",
+        l.fing,otherValues(i,"fing",2),
+        "Na partitura: "+qzTrunc(l.fing,110));
+      add("andamento","Qual é o andamento sugerido no metrônomo para esta lição?",
+        l.tempo+" bpm",[(l.tempo+12)+" bpm",Math.max(40,l.tempo-12)+" bpm"],
+        "Comece a "+l.tempo+" bpm e só acelere quando sair limpo.");
+    }
+    add("dica","Qual dica de execução esta lição destaca?",
+      l.cap,otherValues(i,"cap",2),
+      qzTrunc(l.cap,130));
+    /* passo a passo: orientações que aparecem nesta lição */
+    const steps=(l.steps||[]).filter(s=>qzStrip(s).length>=12);
+    [1,2,0,3].slice(0,steps.length>2?2:steps.length).forEach(idx=>{
+      if(!steps[idx])return;
+      const distract=[];
+      const order=LESSONS.map((x,j)=>j)
+        .filter(j=>j!==i&&LESSONS[j].u!==l.u)
+        .sort((a,b)=>Math.abs(a-i)-Math.abs(b-i));
+      for(const j of order){
+        if(distract.length>=2)break;
+        (LESSONS[j].steps||[]).forEach(s=>{
+          if(distract.length<2&&qzStrip(s).length>=12
+            &&!steps.some(own=>qzNorm(own)===qzNorm(s))
+            &&!distract.some(d=>qzNorm(d)===qzNorm(s)))
+            distract.push(s);
+        });
+      }
+      add("passos","Qual destas orientações aparece no passo a passo desta lição?",
+        steps[idx],distract,
+        "Está no passo a passo: "+qzTrunc(steps[idx],110));
+    });
+    /* teoria com lacuna: termo em negrito da própria lição */
+    const terms=collectBoldTerms();
+    let clozeCount=0;
+    (l.theory||[]).forEach(p=>{
+      if(clozeCount>=3)return;
+      const re=/<b>(.*?)<\/b>/g; let m;
+      while((m=re.exec(p))&&clozeCount<3){
+        const term=qzStrip(m[1]);
+        if(term.length<3||term.length>42)continue;
+        const plain=qzStrip(p);
+        const sentences=plain.match(/[^.!?]+[.!?]+/g)||[plain];
+        const sentence=sentences.find(s=>s.includes(term)
+          &&s.split(term).length===2&&s.length>=35&&s.length<=190);
+        if(!sentence)continue;
+        /* distratores de tamanho parecido, para não entregar a resposta */
+        const distract=terms
+          .filter(cand=>qzNorm(cand)!==qzNorm(term)
+            &&!qzNorm(sentence).includes(qzNorm(cand)))
+          .sort((a,b)=>Math.abs(a.length-term.length)
+            -Math.abs(b.length-term.length)
+            ||qzHash(qzNorm(a)+i).localeCompare(qzHash(qzNorm(b)+i)))
+          .slice(0,2);
+        add("teoria","Complete com o termo da teoria desta lição: “"
+          +sentence.replace(term,"_____").trim()+"”",
+          term,distract,
+          "O termo é “"+term+"”, como explica a teoria da lição.");
+        clozeCount++;
+      }
+    });
+    /* partitura: notas reais do exercício */
+    const notes=(l.notes||[]).filter(n=>typeof n==="number");
+    if(l.u>0&&notes.length>=4){
+      const noteOpts=m=>[noteLabel(m+2),noteLabel(m-2)];
+      add("nota-inicial","Qual é a primeira nota da partitura desta lição?",
+        noteLabel(notes[0]),noteOpts(notes[0]),
+        "A peça começa em "+noteLabel(notes[0])+".");
+      add("nota-final","Qual é a última nota da partitura desta lição?",
+        noteLabel(notes[notes.length-1]),noteOpts(notes[notes.length-1]),
+        "A peça termina em "+noteLabel(notes[notes.length-1])+".");
+      const hi=Math.max.apply(null,notes), lo=Math.min.apply(null,notes);
+      add("nota-aguda","Qual é a nota mais aguda desta lição?",
+        noteLabel(hi),noteOpts(hi),
+        "O ponto mais alto da partitura é "+noteLabel(hi)+".");
+      add("nota-grave","Qual é a nota mais grave desta lição?",
+        noteLabel(lo),noteOpts(lo),
+        "O ponto mais baixo da partitura é "+noteLabel(lo)+".");
+      add("contagem","Quantas notas tem a partitura/exercício desta lição?",
+        notes.length+" notas",[(notes.length+2)+" notas",
+          Math.max(1,notes.length-2)+" notas"],
+        "São "+notes.length+" notas no exercício.");
+      const distinct=new Set(notes).size;
+      add("notas-diferentes","Quantas alturas diferentes aparecem nesta lição?",
+        distinct+" alturas",[(distinct+1)+" alturas",
+          Math.max(1,distinct-1)+" alturas"],
+        "Aparecem "+distinct+" alturas diferentes, contando repetições uma vez só.");
+      let dir=null;
+      for(let k=1;k<notes.length;k++){
+        if(notes[k]!==notes[k-1]){
+          dir=notes[k]>notes[k-1]?"Sobe":"Desce"; break;
+        }
+      }
+      if(dir)add("direcao","Logo no início, a melodia desta lição primeiro:",
+        dir,["Sobe","Desce","Fica na mesma nota"].filter(v=>v!==dir),
+        "A primeira mudança de nota "+(dir==="Sobe"?"sobe":"desce")+".");
+      const openUsed=Object.keys(OPEN_STRINGS).map(Number)
+        .filter(m=>notes.includes(m)).map(m=>OPEN_STRINGS[m]);
+      if(openUsed.length){
+        const all=["Dó","Sol","Ré","Lá"];
+        const missing=all.filter(n=>!openUsed.includes(n));
+        const alt1=openUsed.concat(missing[0]||"Mi").join(", ");
+        const alt2=openUsed.length>1?openUsed.slice(1).join(", ")
+          :all.filter(n=>n!==openUsed[0]).slice(0,2).join(", ");
+        add("cordas-soltas","Quais cordas soltas aparecem na partitura desta lição?",
+          openUsed.join(", "),[alt1,alt2],
+          "Cordas soltas na partitura: "+openUsed.join(", ")+".");
+      }
+      if(hi>lo)add("extensao","Qual é a extensão da lição, da nota mais grave à mais aguda?",
+        (hi-lo)+" semitons",[(hi-lo+2)+" semitons",
+          Math.max(1,hi-lo-2)+" semitons"],
+        "De "+noteLabel(lo)+" a "+noteLabel(hi)+" são "+(hi-lo)+" semitons.");
+    }
+    /* tema da seção + gerais (no máximo 1 por trio) */
+    (SECTION_QUIZ[l.u]||[]).forEach(item=>{
+      add("secao",item[0],item[1],[item[2],item[3]],item[4]);
+    });
+    GENERIC_QUIZ.forEach(item=>{
+      add("geral",item[0],item[1],[item[2],item[3]],item[4]);
+    });
+    bankCache[i]=bank;
+    return bank;
+  }
+  function drawState(i){
+    S.quizDraw=S.quizDraw||{};
+    if(!S.quizDraw[i]||typeof S.quizDraw[i]!=="object")
+      S.quizDraw[i]={ids:[],opts:[],seen:[],last:[],answeredEver:false};
+    const d=S.quizDraw[i];
+    if(!Array.isArray(d.ids))d.ids=[];
+    if(!Array.isArray(d.opts))d.opts=[];
+    if(!Array.isArray(d.seen))d.seen=[];
+    if(!Array.isArray(d.last))d.last=[];
+    d.answeredEver=!!d.answeredEver;
+    return d;
+  }
+  function slotState(i){
+    S.quizState=S.quizState||{};
+    if(!S.quizState[i]||typeof S.quizState[i]!=="object")S.quizState[i]={};
+    return S.quizState[i];
+  }
+  function attemptValid(i){
+    const d=drawState(i), bank=quizBankFor(i);
+    return d.ids.length===3&&d.opts.length===3
+      &&d.ids.every(id=>bank.some(q=>q.id===id));
+  }
+  function drawNewAttempt(i,rng){
+    const d=drawState(i), bank=quizBankFor(i);
+    if(bank.length<3)return false;
+    if(d.ids.length===3)d.last=d.ids.slice();
+    /* ciclo esgotado: recicla, mantendo o trio anterior fora do sorteio */
+    const unseen=bank.filter(q=>!d.seen.includes(q.id));
+    if(unseen.length<3)d.seen=d.last.slice();
+    const picked=qzPickTrio(bank,d.seen,d.last,rng);
+    d.ids=picked.map(q=>q.id);
+    d.opts=picked.map(q=>qzShuffle(q.opts.map((_,j)=>j),rng));
+    d.seen=Array.from(new Set(d.seen.concat(d.ids)));
+    const st=slotState(i);
+    [0,1,2].forEach(k=>{st[k]={w:[],c:false};});
+    save();
+    return true;
+  }
+  /* decide o trio ao abrir a lição:
+     - tentativa parcial em andamento: preserva (protege o XP de primeira)
+     - trio concluído: marca answeredEver e sorteia revisão nova
+     - sem respostas: sorteia de novo a cada abertura */
+  function prepareQuizAttempt(i,rng){
+    if(!LESSONS[i])return false;
+    const d=drawState(i), st=slotState(i);
+    const slots=[0,1,2].map(k=>st[k]||null);
+    const allCorrect=slots.every(e=>e&&e.c);
+    const anyAnswer=slots.some(e=>e&&(e.c||(e.w&&e.w.length)));
+    if(allCorrect&&attemptValid(i))d.answeredEver=true;
+    if(attemptValid(i)&&anyAnswer&&!allCorrect)return false;
+    return drawNewAttempt(i,rng);
+  }
+  lessonQuiz=function(i){
+    if(!attemptValid(i))drawNewAttempt(i);
+    const d=drawState(i), bank=quizBankFor(i);
+    return d.ids.map((id,k)=>{
+      const item=bank.find(q=>q.id===id);
+      const order=d.opts[k]&&d.opts[k].length===item.opts.length
+        ?d.opts[k]:item.opts.map((_,j)=>j);
+      return {id:item.id,cat:item.cat,q:item.q,why:item.why,
+        opts:order.map(j=>item.opts[j]),a:order.indexOf(item.a)};
+    });
+  };
+  const _quizHTMLOld=quizHTML;
+  quizHTML=function(i){
+    let html=_quizHTMLOld(i);
+    const d=drawState(i), st=slotState(i);
+    const allCorrect=[0,1,2].every(k=>st[k]&&st[k].c);
+    if(d.answeredEver&&!allCorrect&&html.includes("<h3>")){
+      html=html.replace(/<\/h3>/,
+        "</h3><p class=\"small-note\">Perguntas novas para revisar — "
+        +"a parte das perguntas já está cumprida e o XP já foi garantido. "
+        +"A cada abertura, o trio muda.</p>");
+    }
+    return html;
+  };
+  const _openLessonOld=openLesson;
+  openLesson=function(i){
+    try{
+      if(LESSONS[i]&&(typeof unlocked!=="function"||unlocked(i)))
+        prepareQuizAttempt(i);
+    }catch(e){
+      try{console.warn("[Classe Cello] sorteio de perguntas falhou:",
+        e&&e.message);}catch(_){}
+    }
+    _openLessonOld(i);
+  };
+  window.__ccQuizBank=quizBankFor;
+  window.__ccQuizPrepare=prepareQuizAttempt;
+  window.__ccQuizDrawState=drawState;
 })();
 
 /* ===================== v4.35: botão flutuante de apoio (Pix) =====================
