@@ -249,13 +249,15 @@ details.theory p{font-size:15px;line-height:1.55}
 .listen-dots span.err{background:#ff3b30;border-color:#c81e12;color:#fff}
 /* v4.21: partitura dentro do painel de gravação/análise */
 .listen-sheet-wrap{margin:12px 0 4px}
-.listen-sheet-scroll{max-height:min(52vh,430px);overflow-y:auto;overflow-x:hidden;
+.listen-sheet-scroll{max-height:min(66vh,600px);overflow-y:auto;overflow-x:hidden;
   overscroll-behavior:contain;scrollbar-width:thin;border-radius:var(--radius);
-  -webkit-overflow-scrolling:touch}
-.listen-sheet-scroll .sheet-box{margin:0 0 12px;overflow-x:hidden}
+  -webkit-overflow-scrolling:touch;scroll-padding-top:8px}
+.listen-sheet-scroll .sheet-box{margin:0 0 10px;overflow-x:hidden;padding:10px 4px 4px}
 .listen-sheet-scroll .sheet-box:last-child{margin-bottom:0}
 .listen-sheet-phrase{scroll-margin-top:8px}
-.listen-sheet-scroll svg{width:100%;height:auto}
+.listen-sheet-scroll svg{width:100%;height:auto;max-width:780px;margin:0 auto}
+.listen-sheet-scroll .sheet-title{font-size:15px}
+.listen-sheet-scroll .sheet-note{font-size:13.5px}
 .sheet-note-head{transition:fill .18s ease,stroke .18s ease,stroke-width .18s ease}
 .sheet-note-head.listen-current{fill:#2f8fe0!important;stroke:#0b4f7c;stroke-width:2.6}
 .sheet-note-head.listen-ok{fill:#2f9e44!important;stroke:#176b2c;stroke-width:1.6}
@@ -2384,40 +2386,44 @@ const NAMES=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá
 const LETTER=[0,0,1,1,2,3,3,4,4,5,5,6]; // dó ré mi fá sol lá si
 const SHARP=[0,1,0,1,0,0,1,0,1,0,1,0];
 function diatonic(m){return LETTER[m%12]+(Math.floor(m/12)-1)*7;}
-function sheetSVG(notes,prefix){ prefix=prefix||'note';
-  const W=Math.max(340,90+notes.length*46), H=216, top=88, gap=11;
+function sheetSVG(notes,prefix,opts){ prefix=prefix||'note';
+  /* opts.big: partitura ampliada da gravação/análise — pauta, notas e
+     marcações bem maiores (linhas curtas, ver painel de escuta) */
+  const big=!!(opts&&opts.big);
+  const W=big?(84+notes.length*58):Math.max(340,90+notes.length*46),
+        H=big?252:216, top=big?102:88, gap=big?15:11;
   const ref=diatonic(43); // Sol2 = linha de baixo da clave de fá
   const y=m=>top+4*gap-(diatonic(m)-ref)*(gap/2);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="Partitura">`;
   for(let i=0;i<5;i++)s+=`<line x1="14" x2="${W-14}" y1="${top+i*gap}" y2="${top+i*gap}" stroke="#33333a" stroke-width="1.3"/>`;
-  s+=`<text x="18" y="${top+3.4*gap}" font-size="46" fill="#1c1c1f">𝄢</text>`;
+  s+=`<text x="${big?14:18}" y="${top+3.4*gap}" font-size="${big?58:46}" fill="#1c1c1f">𝄢</text>`;
   s+=`<line x1="${W-20}" x2="${W-20}" y1="${top}" y2="${top+4*gap}" stroke="#33333a" stroke-width="1.3"/>
       <line x1="${W-15}" x2="${W-15}" y1="${top}" y2="${top+4*gap}" stroke="#33333a" stroke-width="4"/>`;
   notes.forEach((m,k)=>{
-    const x=92+k*((W-130)/Math.max(1,notes.length-1||1)), yy=y(m);
+    const x=(big?84:92)+k*((W-(big?118:130))/Math.max(1,notes.length-1||1)), yy=y(m);
     // linhas suplementares
     const steps=Math.round((diatonic(m)-ref));
     for(let st=-2;st>=steps;st-=2){const ly=top+4*gap-st*(gap/2);
-      s+=`<line x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="1.3"/>`;}
+      s+=`<line x1="${x-(big?16:13)}" x2="${x+(big?16:13)}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="${big?1.7:1.3}"/>`;}
     for(let st=10;st<=steps;st+=2){const ly=top+4*gap-st*(gap/2);
-      s+=`<line x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="1.3"/>`;}
-    if(SHARP[m%12])s+=`<text x="${x-19}" y="${yy+5}" font-size="17" fill="#1c1c1f">♯</text>`;
-    const up=yy>=top+2*gap;
-    s+=`<line x1="${up?x+8:x-8}" x2="${up?x+8:x-8}" y1="${yy}" y2="${yy+(up?-38:38)}" stroke="#1c1c1f" stroke-width="2"/>`;
-    s+=`<ellipse id="${prefix}-${k}" class="sheet-note-head" cx="${x}" cy="${yy}" rx="9" ry="6.4"
+      s+=`<line x1="${x-(big?16:13)}" x2="${x+(big?16:13)}" y1="${ly}" y2="${ly}" stroke="#33333a" stroke-width="${big?1.7:1.3}"/>`;}
+    if(SHARP[m%12])s+=`<text x="${x-(big?24:19)}" y="${yy+(big?7:5)}" font-size="${big?22:17}" fill="#1c1c1f">♯</text>`;
+    const up=yy>=top+2*gap, sx=up?x+(big?10.5:8):x-(big?10.5:8);
+    s+=`<line x1="${sx}" x2="${sx}" y1="${yy}" y2="${yy+(up?-(big?48:38):(big?48:38))}" stroke="#1c1c1f" stroke-width="${big?2.6:2}"/>`;
+    s+=`<ellipse id="${prefix}-${k}" class="sheet-note-head" cx="${x}" cy="${yy}" rx="${big?11.5:9}" ry="${big?8.2:6.4}"
         fill="#1c1c1f" transform="rotate(-18 ${x} ${yy})"/>`;
-    s+=`<text x="${x}" y="${H-10}" font-size="11.5" font-weight="700" fill="#71717a" text-anchor="middle">${NAMES[m%12]}</text>`;
+    s+=`<text x="${x}" y="${H-(big?12:10)}" font-size="${big?14.5:11.5}" font-weight="700" fill="#71717a" text-anchor="middle">${NAMES[m%12]}</text>`;
     /* arcada bem visível: par = TALÃO ⊓ (começa no talão), ímpar = PONTA ∨ */
-    const by=24;
+    const by=big?26:24, bw=big?15:12, bh=big?21:17;
     if(k%2===0){
-      s+=`<path d="M ${x-12} ${by+17} L ${x-12} ${by} L ${x+12} ${by} L ${x+12} ${by+17}"
-          fill="none" stroke="#18181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if(k===0)s+=`<text x="${x}" y="${by+36}" font-size="10.5" font-weight="900"
+      s+=`<path d="M ${x-bw} ${by+bh} L ${x-bw} ${by} L ${x+bw} ${by} L ${x+bw} ${by+bh}"
+          fill="none" stroke="#18181b" stroke-width="${big?4.4:3.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if(k===0)s+=`<text x="${x}" y="${by+bh+(big?24:19)}" font-size="${big?13:10.5}" font-weight="900"
         fill="#18181b" text-anchor="middle">TALÃO</text>`;
     }else{
-      s+=`<path d="M ${x-12} ${by} L ${x} ${by+18} L ${x+12} ${by}"
-          fill="none" stroke="#18181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if(k===1)s+=`<text x="${x}" y="${by+36}" font-size="10.5" font-weight="900"
+      s+=`<path d="M ${x-bw} ${by} L ${x} ${by+bh+1} L ${x+bw} ${by}"
+          fill="none" stroke="#18181b" stroke-width="${big?4.4:3.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if(k===1)s+=`<text x="${x}" y="${by+bh+(big?24:19)}" font-size="${big?13:10.5}" font-weight="900"
         fill="#18181b" text-anchor="middle">PONTA</text>`;
     }
   });
@@ -2656,7 +2662,7 @@ function renderProgress(){
      guiada — use junto com o seu livro.</p>
      <p class="small-note">Dica: marque no livro, com lápis, as mudanças de posição e arcadas que funcionam para você.</p></div>
    <button class="btn secondary" onclick="if(confirm('Apagar todo o progresso e XP?')){S={done:{},quiz:{},xp:0,unlockAll:false,a4:S.a4};save();refreshHeader();renderProgress();toast('Progresso apagado. Recomeçando do nível 0 🌱');}">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta</p>`;
 }
 
 /* ===================== AFINADOR ===================== */
@@ -2953,7 +2959,7 @@ function renderProgress(){
      <li><b>3 min</b> — Uma melodia que você gosta, sem corrigir nada</li></ol></div>
 
    <button class="btn secondary" onclick="resetAll()">↺ Apagar progresso</button>
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 function setTheme(t){S.theme=t;S.themeChosen=true;save();applyTheme();renderProgress();}
 function saveProfile(){
@@ -3057,7 +3063,7 @@ function showOnboarding(){
   const root=$("#modal-root"); if(!root)return;
   root.innerHTML=`<div class="modal-bg"><div class="modal">
     <div style="text-align:center"><img src="icon.png" alt="Clave de fá" style="width:92px;height:92px;border-radius:24px"></div>
-    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.14</h2>
+    <h2 style="text-align:center">Bem-vindo ao Classe Cello 1.1.1.15</h2>
     <p class="small-note" style="text-align:center">Aulas curtas e práticas dos Volumes 1 e 2 do Dotzauer,
       sempre com o violoncelo na mão. Configure em 30 segundos:</p>
     <div class="field"><label>Seu nome</label>
@@ -4639,7 +4645,7 @@ function renderProgress(){
    ${menuSection("Microfone",micBody)}
    ${menuSection("Google e backup",googleBody)}
    ${menuSection("Progresso",progressBody)}
-   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.14 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
+   <p class="small-note" style="text-align:center">Classe Cello 1.1.1.15 · funciona offline · progresso salvo na sua conta · amigos veem nome, @usuário, XP e ofensiva<br>
    Som do violoncelo: amostras reais Karoryfer x bigcat cello (CC0), tocadas por Kamila Borowiak</p>`;
 }
 
@@ -8238,27 +8244,36 @@ else if(!S.seen21){
     return phrases;
   }
 
+  /* linhas curtas (4 notas) com pauta ampliada: leitura fácil durante
+     a gravação, sem precisar aproximar o celular do rosto */
+  const ROW_LEN=4;
   function sheetHTML(i,which,notes){
     const phrases=phrasesFor(i,which,notes);
-    let base=0;
+    let base=0, row=0;
     const html=phrases.map((ph,p)=>{
-      let svg=sheetSVG(ph,"listenTmp"+p);
-      ph.forEach((m,j)=>{
-        svg=svg.replace('id="listenTmp'+p+'-'+j+'"',
-                        'id="listen-note-'+(base+j)+'"');
-      });
-      base+=ph.length;
       const title=which>=100
         ?"Partitura · Estrofe "+(which-99)
         :(phrases.length>1?"Estrofe "+(p+1)+" de "+phrases.length
                           :"Partitura da peça");
-      return `<div class="sheet-box listen-sheet-phrase" data-phrase="${p}">
-        <div class="sheet-title">${title}</div>${svg}
-        ${p===0&&LESSONS[i]&&LESSONS[i].fing
-          ?`<div class="sheet-note">${LESSONS[i].fing}</div>`:""}
-      </div>`;
+      let out="";
+      for(let s=0;s<ph.length;s+=ROW_LEN){
+        const chunk=ph.slice(s,s+ROW_LEN);
+        let svg=sheetSVG(chunk,"listenTmp"+row,{big:true});
+        chunk.forEach((m,j)=>{
+          svg=svg.replace('id="listenTmp'+row+'-'+j+'"',
+                          'id="listen-note-'+(base+s+j)+'"');
+        });
+        out+=`<div class="sheet-box listen-sheet-phrase" data-phrase="${row}">
+          ${s===0?`<div class="sheet-title">${title}</div>`:""}${svg}
+          ${p===0&&s===0&&LESSONS[i]&&LESSONS[i].fing
+            ?`<div class="sheet-note">${LESSONS[i].fing}</div>`:""}
+        </div>`;
+        row++;
+      }
+      base+=ph.length;
+      return out;
     }).join("");
-    return {html:html,phrases:phrases};
+    return {html:html,phrases:phrases,rowLen:ROW_LEN,rowCount:row};
   }
 
   function scrollBehavior(){return S.reduceMotion?"auto":"smooth";}
@@ -8273,9 +8288,11 @@ else if(!S.seen21){
 
   function ensurePhraseVisible(force){
     if(!panel||!listenState)return;
-    const p=Math.min(panel.phrases.length-1,
+    /* linha atual (4 notas) sempre visível com respiro: ao chegar na
+       última nota da linha, a próxima já aparece embaixo */
+    const p=Math.min(panel.phraseEls.length-1,
       Math.floor(Math.min(listenState.idx,listenState.notes.length-1)/
-                 panel.phraseLen));
+                 (panel.rowLen||panel.phraseLen)));
     if(!force&&p===panel.scrolledPhrase)return;
     panel.scrolledPhrase=p;
     const wrap=panel.phraseEls[p], box=panel.scrollEl;
@@ -8347,7 +8364,7 @@ else if(!S.seen21){
       </div>`;
     panel={
       i:i,which:which,notes:notes,phrases:sheet.phrases,
-      phraseLen:sheet.phrases[0].length,
+      phraseLen:sheet.phrases[0].length,rowLen:sheet.rowLen,
       noteEls:notes.map((m,k)=>document.getElementById("listen-note-"+k)),
       phraseEls:Array.from(ui.querySelectorAll(".listen-sheet-phrase")),
       scrollEl:document.getElementById("listen-sheet-scroll"),
@@ -8724,8 +8741,20 @@ else if(!S.seen21){
   };
 
   function sheetFor(test){
-    return `<div class="sheet-box"><div class="sheet-title">Partitura de teste</div>
-      ${sheetSVG(test.notes,"place-note")}</div>
+    let rows="",base=0;
+    for(let s=0;s<test.notes.length;s+=4){
+      const chunk=test.notes.slice(s,s+4);
+      let svg=sheetSVG(chunk,"placeTmp"+s,{big:true});
+      chunk.forEach((m,j)=>{
+        svg=svg.replace('id="placeTmp'+s+'-'+j+'"',
+                        'id="place-note-'+(base+j)+'"');
+      });
+      base+=chunk.length;
+      rows+=`<div class="sheet-box" style="padding:10px 4px 4px;margin:0 0 10px">
+        ${s===0?'<div class="sheet-title" style="font-size:15px">Partitura de teste</div>':""}
+        ${svg}</div>`;
+    }
+    return rows+`
       <div class="listen-sheet-legend" aria-hidden="true">
         <span class="cur"><i></i>nota atual</span>
         <span class="ok"><i></i>certa</span>
